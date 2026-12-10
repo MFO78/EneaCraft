@@ -1,0 +1,3597 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>EneaCraft 🌿 — Mondo Voxel Tenero &amp; Avventuroso</title>
+  <meta name="description" content="EneaCraft: un tenero e solare gioco sandbox 3D voxel in stile Minecraft per tutti, costruito in HTML5, WebGL e Three.js.">
+  <meta name="theme-color" content="#38bdf8">
+  <!-- Three.js r128 per il rendering 3D WebGL -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Font arrotondati, chiari e giocosi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    /* =====================================================================
+       ENEACRAFT — STILI GLOBALI (PALETTE SOLARE, NATURALE & PER TUTTI)
+       ===================================================================== */
+    :root {
+      --sky-main: #38bdf8;
+      --sky-dark: #0284c7;
+      --leaf-main: #34d399;
+      --leaf-dark: #059669;
+      --sun-main: #fbbf24;
+      --sun-dark: #d97706;
+      --coral-main: #fb7185;
+      --coral-dark: #e11d48;
+      --cream-bg: rgba(255, 253, 245, 0.94);
+      --panel-bg: rgba(255, 254, 249, 0.9);
+      --ink-main: #263547;
+      --ink-soft: #52657a;
+      --border-soft: rgba(56, 189, 248, 0.55);
+      --font-title: 'Fredoka', 'Nunito', system-ui, sans-serif;
+      --font-ui: 'Nunito', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87d8ff;
+      font-family: var(--font-ui);
+      color: var(--ink-main);
+      touch-action: none;
+    }
+
+    /* Contenitore WebGL a pieno schermo */
+    #game-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Tintura subacquea azzurro laguna */
+    #underwater-tint {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.22), rgba(2, 132, 199, 0.55));
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 5;
+    }
+    #underwater-tint.active {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       MIRINO CENTRALE (Diventa una stellina/cuore sugli animaletti!)
+       ===================================================================== */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.16s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #crosshair.visible {
+      opacity: 0.96;
+    }
+    #crosshair::before,
+    #crosshair::after {
+      content: "";
+      position: absolute;
+      background: #ffffff;
+      border-radius: 999px;
+      box-shadow: 0 0 4px rgba(15, 23, 42, 0.7);
+      transition: opacity 0.15s ease;
+    }
+    #crosshair::before {
+      top: 50%;
+      left: 3px;
+      right: 3px;
+      height: 3px;
+      transform: translateY(-50%);
+    }
+    #crosshair::after {
+      left: 50%;
+      top: 3px;
+      bottom: 3px;
+      width: 3px;
+      transform: translateX(-50%);
+    }
+    #crosshair.pet-mode {
+      transform: translate(-50%, -50%) scale(1.28);
+    }
+    #crosshair.pet-mode::before,
+    #crosshair.pet-mode::after {
+      opacity: 0;
+    }
+    #crosshair .crosshair-pet {
+      display: none;
+      font-size: 21px;
+      filter: drop-shadow(0 2px 5px rgba(217, 119, 6, 0.7));
+      animation: gentleBounce 0.75s ease-in-out infinite;
+    }
+    #crosshair.pet-mode .crosshair-pet {
+      display: block;
+    }
+
+    @keyframes gentleBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.22); }
+    }
+
+    /* Fumetto coccole sopra al mirino */
+    #pet-prompt {
+      position: fixed;
+      top: calc(50% - 46px);
+      left: 50%;
+      transform: translateX(-50%) scale(0.95);
+      background: #fffbeb;
+      color: #92400e;
+      border: 2.5px solid #f59e0b;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.28);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      white-space: nowrap;
+    }
+    #pet-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* =====================================================================
+       HUD SUPERIORE (Coccole, Coordinate, Modalità, Ora, Pulsanti)
+       ===================================================================== */
+    #hud-top {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #hud-top.hidden {
+      display: none;
+    }
+
+    .hud-chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-badge {
+      background: var(--panel-bg);
+      color: var(--ink-main);
+      border: 2px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: var(--font-title);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(15, 50, 90, 0.16);
+    }
+    .hud-badge.cuddles-badge {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    .hud-btn {
+      appearance: none;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      color: var(--ink-main);
+      border: 2px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: var(--font-title);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 0 #38bdf8, 0 6px 14px rgba(14, 116, 144, 0.2);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .hud-btn:hover {
+      filter: brightness(1.04);
+    }
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #38bdf8;
+    }
+    .hud-btn.active-mode {
+      background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+      border-color: #10b981;
+      color: #064e3b;
+      box-shadow: 0 4px 0 #059669, 0 6px 14px rgba(16, 185, 129, 0.28);
+    }
+
+    /* =====================================================================
+       HOTBAR BLOCCHI IN BASSO (Legno morbido & crema)
+       ===================================================================== */
+    #hotbar-wrap {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+    #hotbar-wrap.hidden {
+      display: none;
+    }
+
+    #block-name-label {
+      background: var(--cream-bg);
+      color: var(--ink-main);
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 4px 12px rgba(15, 50, 90, 0.18);
+    }
+
+    #hotbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 9px;
+      background: rgba(255, 253, 245, 0.92);
+      border: 3px solid #7dd3fc;
+      border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(15, 50, 90, 0.25);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+    #hotbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      min-width: 46px;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+      border: 2px solid #bae6fd;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .hotbar-slot canvas {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+      border-radius: 7px;
+      box-shadow: 0 2px 6px rgba(30, 50, 75, 0.26);
+    }
+    .hotbar-slot .slot-key {
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      font-family: var(--font-title);
+      font-size: 9px;
+      font-weight: 700;
+      color: #0369a1;
+      pointer-events: none;
+    }
+    .hotbar-slot.selected {
+      transform: translateY(-5px) scale(1.08);
+      border: 3px solid #f59e0b;
+      background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.42);
+      z-index: 2;
+    }
+
+    /* =====================================================================
+       CONTROLLI TOUCH ERGONOMICI (Mobile / Tablet)
+       ===================================================================== */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      display: none;
+    }
+    #touch-controls.visible {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: 96px;
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      border: 3px solid rgba(56, 189, 248, 0.8);
+      backdrop-filter: blur(5px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 52px;
+      height: 52px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff, #bae6fd);
+      border: 3px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+      pointer-events: none;
+    }
+
+    #touch-actions {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: 96px;
+      display: grid;
+      grid-template-columns: repeat(2, 64px);
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      border: 3px solid #ffffff;
+      color: #ffffff;
+      font-family: var(--font-title);
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 6px 14px rgba(15, 40, 75, 0.28);
+      touch-action: none;
+      cursor: pointer;
+    }
+    .touch-btn span.ico {
+      font-size: 20px;
+      line-height: 1;
+    }
+    .touch-btn:active {
+      transform: scale(0.92);
+    }
+    .touch-btn-mine {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+    }
+    .touch-btn-place {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    }
+    .touch-btn-jump {
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    }
+    .touch-btn-down {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #5c3a00;
+    }
+
+    /* =====================================================================
+       OVERLAY MENU PRINCIPALE & PAUSA (Stile Libro Illustrato Solare)
+       ===================================================================== */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 25%, rgba(186, 230, 253, 0.55), rgba(34, 197, 94, 0.35));
+      backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease;
+    }
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .menu-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(255, 254, 249, 0.97) 0%, rgba(240, 249, 255, 0.97) 100%);
+      border: 4px solid #38bdf8;
+      border-radius: 30px;
+      padding: 26px 24px 22px;
+      box-shadow: 0 22px 52px rgba(15, 65, 110, 0.28), inset 0 2px 0 #ffffff;
+      text-align: center;
+      color: var(--ink-main);
+    }
+
+    .logo-wrap {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: var(--font-title);
+      font-size: clamp(28px, 6.8vw, 44px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+      background: linear-gradient(180deg, #22c55e 0%, #0ea5e9 55%, #2563eb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 0 #e0f2fe) drop-shadow(0 6px 10px rgba(14, 165, 233, 0.22));
+    }
+
+    .splash-text {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #fef08a;
+      border: 2px solid #f59e0b;
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      color: #92400e;
+      transform: rotate(-2deg);
+      animation: splashPulse 1.7s ease-in-out infinite;
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.2);
+    }
+
+    @keyframes splashPulse {
+      0%, 100% { transform: rotate(-2deg) scale(1); }
+      50% { transform: rotate(-2deg) scale(1.06); }
+    }
+
+    .menu-subtitle {
+      margin: 6px 0 16px;
+      color: var(--ink-soft);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    /* Selettore Bioma / Tipo di Mondo */
+    .world-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+    .world-option {
+      background: #ffffff;
+      border: 2.5px solid #bae6fd;
+      border-radius: 18px;
+      padding: 11px 6px;
+      color: var(--ink-main);
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 0 #bae6fd;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .world-option .ico {
+      font-size: 24px;
+    }
+    .world-option.selected {
+      border-color: #10b981;
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      color: #065f46;
+      box-shadow: 0 4px 0 #10b981, 0 8px 16px rgba(16, 185, 129, 0.2);
+      transform: translateY(-2px);
+    }
+
+    /* Pulsanti morbidi e colorati */
+    .mc-btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-bottom: 16px;
+    }
+
+    .mc-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 18px;
+      font-family: var(--font-title);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .mc-btn:hover {
+      filter: brightness(1.05);
+    }
+    .mc-btn:active {
+      transform: translateY(3px);
+    }
+
+    .mc-btn-primary {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      box-shadow: 0 5px 0 #15803d, 0 10px 20px rgba(22, 163, 74, 0.3);
+      text-shadow: 0 1px 2px rgba(5, 78, 35, 0.4);
+    }
+    .mc-btn-secondary {
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+      box-shadow: 0 5px 0 #1d4ed8;
+      text-shadow: 0 1px 2px rgba(20, 45, 120, 0.35);
+    }
+    .mc-btn-gold {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #78350f;
+      box-shadow: 0 5px 0 #b45309;
+    }
+    .mc-btn-danger {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+      box-shadow: 0 5px 0 #c2410c;
+    }
+
+    .controls-guide {
+      background: #ffffff;
+      border: 2px dashed #7dd3fc;
+      border-radius: 18px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 6px 14px;
+    }
+    .controls-guide kbd {
+      display: inline-block;
+      background: #f0f9ff;
+      border: 1.5px solid #7dd3fc;
+      border-bottom-width: 3px;
+      border-radius: 7px;
+      padding: 1px 6px;
+      font-family: var(--font-title);
+      font-size: 11px;
+      color: #0369a1;
+    }
+
+    /* =====================================================================
+       TOAST DI NOTIFICA & DIALOG NATIVO CONFERMA
+       ===================================================================== */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(255, 253, 245, 0.96);
+      border: 2.5px solid #38bdf8;
+      color: #0c4a6e;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: var(--font-title);
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 10px 24px rgba(14, 116, 144, 0.25);
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    dialog#confirm-dialog {
+      background: #fffdf7;
+      color: var(--ink-main);
+      border: 4px solid #38bdf8;
+      border-radius: 24px;
+      padding: 22px;
+      max-width: 380px;
+      width: calc(100% - 32px);
+      box-shadow: 0 24px 60px rgba(15, 65, 110, 0.35);
+      text-align: center;
+    }
+    dialog#confirm-dialog::backdrop {
+      background: rgba(15, 45, 75, 0.45);
+      backdrop-filter: blur(5px);
+    }
+    .dialog-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* Suggerimento rapido Desktop */
+    #desktop-hint {
+      position: fixed;
+      left: 12px;
+      bottom: 84px;
+      background: rgba(255, 253, 245, 0.88);
+      border: 2px solid #bae6fd;
+      border-radius: 16px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-main);
+      z-index: 15;
+      pointer-events: none;
+      line-height: 1.5;
+      box-shadow: 0 6px 16px rgba(15, 50, 90, 0.16);
+    }
+    #desktop-hint.hidden {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      #desktop-hint { display: none; }
+      .hotbar-slot { width: 42px; height: 42px; min-width: 42px; }
+      .hotbar-slot canvas { width: 28px; height: 28px; }
+      .hud-badge { font-size: 11px; padding: 5px 9px; }
+      .hud-btn { font-size: 11px; padding: 6px 10px; }
+      .world-selector { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Area principale WebGL del gioco -->
+  <main id="game-viewport" aria-label="Area di gioco 3D EneaCraft">
+    <canvas id="game-canvas" aria-label="Mondo voxel 3D EneaCraft"></canvas>
+    <div id="underwater-tint" aria-hidden="true"></div>
+    <div id="crosshair" aria-hidden="true"><span class="crosshair-pet">🐾</span></div>
+    <div id="pet-prompt" aria-live="polite">🐾 Clicca per fare una coccola!</div>
+  </main>
+
+  <!-- Barra HUD superiore -->
+  <header id="hud-top" class="hidden" aria-label="Informazioni di gioco e controlli rapidi">
+    <div class="hud-chip-group">
+      <div class="hud-badge cuddles-badge" id="hud-cuddles" title="Coccole date agli animaletti">🐾 0 Coccole</div>
+      <div class="hud-badge" id="hud-coords" title="Coordinate del giocatore">🧭 0, 0, 0</div>
+      <div class="hud-badge" id="hud-mode" title="Modalità movimento">🥾 Cammina</div>
+      <div class="hud-badge" id="hud-time-badge" title="Fase della giornata">☀️ Giorno</div>
+    </div>
+
+    <div class="hud-chip-group">
+      <button type="button" class="hud-btn" id="btn-fly" aria-pressed="false" title="Attiva o disattiva la modalità Volo (tasto V)">🪁 Vola</button>
+      <button type="button" class="hud-btn" id="btn-cycle-time" title="Cambia ora del giorno (tasto T)">🌈 Ora</button>
+      <button type="button" class="hud-btn" id="btn-toggle-touch" aria-pressed="false" title="Mostra o nascondi controlli touch">📱 Touch</button>
+      <button type="button" class="hud-btn" id="btn-sound" aria-pressed="true" title="Attiva o disattiva audio">🎵 Audio</button>
+      <button type="button" class="hud-btn" id="btn-pause" title="Apri il menu di pausa (tasto P o Esc)">⚙️ Menu</button>
+    </div>
+  </header>
+
+  <!-- Suggerimento rapido Desktop -->
+  <aside id="desktop-hint" class="hidden" aria-label="Scorciatoie tastiera">
+    <strong>WASD / Frecce</strong> Muovi · <strong>Spazio</strong> Salta · <strong>V</strong> Vola 🪁<br>
+    <strong>Click Sx</strong> Scava · <strong>Click Dx / E</strong> Piazza · <strong>Click sugli animaletti</strong> Coccole 🐾
+  </aside>
+
+  <!-- Hotbar selezione blocchi -->
+  <nav id="hotbar-wrap" class="hidden" aria-label="Selezione blocchi da costruzione">
+    <div id="block-name-label" aria-live="polite">Erba Fiorita 🌿</div>
+    <div id="hotbar" role="radiogroup" aria-label="Blocchi disponibili"></div>
+  </nav>
+
+  <!-- Controlli Touch ergonomici per Mobile / Tablet -->
+  <section id="touch-controls" aria-label="Controlli touch su schermo">
+    <div id="joystick-zone" aria-label="Joystick di movimento">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="touch-actions">
+      <button type="button" class="touch-btn touch-btn-mine" id="touch-mine" aria-label="Scava blocco o coccola animaletto">
+        <span class="ico" id="touch-mine-ico">⛏️</span><span id="touch-mine-lbl">Scava</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-place" id="touch-place" aria-label="Piazza blocco o coccola animaletto">
+        <span class="ico">🧱</span><span>Piazza</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-jump" id="touch-jump" aria-label="Salta o sali in volo">
+        <span class="ico">⬆️</span><span>Salta</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-down" id="touch-down" aria-label="Scendi in volo o attiva volo">
+        <span class="ico">🪁</span><span id="touch-down-lbl">Vola</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Schermata Iniziale (Titolo) -->
+  <section id="start-screen" class="overlay-screen" aria-labelledby="title-heading">
+    <div class="menu-card">
+      <div class="logo-wrap">
+        <h1 id="title-heading" class="game-title">🌿 ENEACRAFT ☀️</h1>
+        <div class="splash-text" id="splash-msg">Costruisci, esplora e coccola i cuccioli! 🐾</div>
+      </div>
+      <p class="menu-subtitle">
+        Un mondo 3D tenero e colorato per tutti! Costruisci castelli, case sull'albero o fortini e fai amicizia con cagnolini, panda, volpine, pecorelle, coniglietti e pulcini! 🐶🐼🦊🐑🐰🐥
+      </p>
+
+      <div class="world-selector" role="radiogroup" aria-label="Scegli il tipo di mondo">
+        <button type="button" class="world-option selected" data-biome="hills" aria-checked="true" role="radio">
+          <span class="ico">🌳</span>
+          <span>Valle Avventura</span>
+        </button>
+        <button type="button" class="world-option" data-biome="islands" aria-checked="false" role="radio">
+          <span class="ico">🏝️</span>
+          <span>Isole del Tesoro</span>
+        </button>
+        <button type="button" class="world-option" data-biome="flat" aria-checked="false" role="radio">
+          <span class="ico">🏰</span>
+          <span>Prato Creativo</span>
+        </button>
+      </div>
+
+      <div class="mc-btn-stack">
+        <button type="button" class="mc-btn mc-btn-gold hidden" id="btn-continue-saved">
+          💾 Continua il Tuo Mondo
+        </button>
+        <button type="button" class="mc-btn mc-btn-primary" id="btn-start-new">
+          🚀 Crea Mondo e Gioca!
+        </button>
+      </div>
+
+      <div class="controls-guide">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o Frecce: Muoviti</div>
+        <div><kbd>Mouse</kbd> o Trascina: Guarda attorno</div>
+        <div><kbd>Click</kbd> su un animaletto: Coccole 🐾</div>
+        <div><kbd>Click Dx</kbd> o <kbd>E</kbd>: Piazza blocchi</div>
+        <div><kbd>Spazio</kbd>: Salta · <kbd>V</kbd>: Vola 🪁</div>
+        <div><kbd>1</kbd>-<kbd>0</kbd> o Rotella: Cambia blocco</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schermata di Pausa -->
+  <section id="pause-screen" class="overlay-screen hidden" aria-labelledby="pause-heading">
+    <div class="menu-card">
+      <h2 id="pause-heading" class="game-title" style="font-size: 30px; margin-bottom: 10px;">⭐ PAUSA ⭐</h2>
+      <p class="menu-subtitle" id="pause-stats">Mondo attivo · EneaCraft</p>
+
+      <div class="mc-btn-stack">
+        <button type="button" class="mc-btn mc-btn-primary" id="btn-resume">
+          ▶️ Torna nel Mondo
+        </button>
+        <button type="button" class="mc-btn mc-btn-gold" id="btn-save-world">
+          💾 Salva il Mondo nel Browser
+        </button>
+        <button type="button" class="mc-btn mc-btn-secondary" id="btn-teleport-spawn">
+          🏡 Torna allo Spawn
+        </button>
+        <button type="button" class="mc-btn mc-btn-danger" id="btn-back-title">
+          🌈 Menu Principale / Nuovo Mondo
+        </button>
+      </div>
+
+      <div class="controls-guide">
+        <div><kbd>Click</kbd> Animaletti: Coccole 🐾 · <kbd>E</kbd>: Piazza</div>
+        <div><kbd>V</kbd>: Volo · <kbd>T</kbd>: Cambia Ora · <kbd>P</kbd>: Pausa</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dialogo nativo HTML5 per conferme (senza confirm/alert) -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h3 id="confirm-title" style="margin: 0 0 8px; font-family: var(--font-title); font-size: 20px; color: #0369a1;">🌈 Tornare al Menu?</h3>
+    <p id="confirm-body" style="margin: 0; font-size: 13px; color: #52657a; font-weight: 700; line-height: 1.5;">
+      Vuoi salvare il tuo mondo EneaCraft prima di tornare al menu principale?
+    </p>
+    <div class="dialog-actions">
+      <button type="button" class="mc-btn mc-btn-secondary" id="confirm-cancel">Resta qui</button>
+      <button type="button" class="mc-btn mc-btn-primary" id="confirm-ok">Salva ed Esci 💾</button>
+    </div>
+  </dialog>
+
+  <!-- Notifica Toast accessibile -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* =====================================================================
+       ENEACRAFT — MOTORE VOXEL 3D COMPLETO IN HTML5 + THREE.JS
+       Versione solare, tenera e divertente per maschietti e femminucce!
+       ===================================================================== */
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // 1. COSTANTI DEL MONDO E DEFINIZIONE BLOCCHI
+      // -------------------------------------------------------------------
+      const WORLD_X = 48;
+      const WORLD_Y = 24;
+      const WORLD_Z = 48;
+      const CHUNK_SIZE = 16; // 3x3 = 9 chunk sul piano XZ
+      const CHUNKS_X = WORLD_X / CHUNK_SIZE;
+      const CHUNKS_Z = WORLD_Z / CHUNK_SIZE;
+      const WATER_LEVEL = 6;
+      const SAVE_KEY = 'eneacraft_save_v2';
+
+      // ID Blocchi
+      const BLOCK = {
+        AIR: 0,
+        GRASS: 1,
+        DIRT: 2,
+        STONE: 3,
+        PLANKS: 4,
+        WOOD: 5,
+        LEAVES: 6,        // Chioma Verde Smeraldo con fiorellini/meline
+        BRICK: 7,         // Mattoni Caldi Terracotta
+        SAND: 8,          // Sabbia Dorata
+        GLASS: 9,         // Vetro Azzurro Cristallo
+        STAR_BLOCK: 10,   // Blocco Stella Turchese-Oro
+        WATER: 11,
+        BEDROCK: 12,
+        GOLD: 13,
+        BLOSSOM: 14       // Chioma Fiorita (albero decorativo raro)
+      };
+
+      // Indici delle tile nell'atlante 4x4 (16 texture 16x16 pixel)
+      const TILE = {
+        GRASS_TOP: 0,
+        GRASS_SIDE: 1,
+        DIRT: 2,
+        STONE: 3,
+        PLANKS: 4,
+        WOOD_SIDE: 5,
+        WOOD_TOP: 6,
+        LEAVES: 7,
+        BRICK: 8,
+        SAND: 9,
+        GLASS: 10,
+        STAR_BLOCK: 11,
+        WATER: 12,
+        BEDROCK: 13,
+        GOLD: 14,
+        BLOSSOM: 15
+      };
+
+      // Metadati blocchi (palette fresca, naturale, luminosa per tutti)
+      const BLOCK_INFO = {
+        [BLOCK.AIR]:        { name: 'Aria',                solid: false, transparent: true,  breakable: false },
+        [BLOCK.GRASS]:      { name: 'Erba Fiorita 🌿',     solid: true,  transparent: false, breakable: true, top: TILE.GRASS_TOP, bottom: TILE.DIRT, side: TILE.GRASS_SIDE, sound: 'grass', color: 0x5cd65c },
+        [BLOCK.DIRT]:       { name: 'Terra Soffice 🟤',    solid: true,  transparent: false, breakable: true, top: TILE.DIRT, bottom: TILE.DIRT, side: TILE.DIRT, sound: 'dirt', color: 0xb07d56 },
+        [BLOCK.STONE]:      { name: 'Pietra Castello 🏰',  solid: true,  transparent: false, breakable: true, top: TILE.STONE, bottom: TILE.STONE, side: TILE.STONE, sound: 'stone', color: 0x9aa5b4 },
+        [BLOCK.PLANKS]:     { name: 'Assi di Legno 🪵',    solid: true,  transparent: false, breakable: true, top: TILE.PLANKS, bottom: TILE.PLANKS, side: TILE.PLANKS, sound: 'wood', color: 0xdfb174 },
+        [BLOCK.WOOD]:       { name: 'Tronco Quercia 🌳',   solid: true,  transparent: false, breakable: true, top: TILE.WOOD_TOP, bottom: TILE.WOOD_TOP, side: TILE.WOOD_SIDE, sound: 'wood', color: 0x8a6147 },
+        [BLOCK.LEAVES]:     { name: 'Foglie Smeraldo 🍃',  solid: true,  transparent: false, breakable: true, top: TILE.LEAVES, bottom: TILE.LEAVES, side: TILE.LEAVES, sound: 'grass', color: 0x4cc764 },
+        [BLOCK.BRICK]:      { name: 'Mattoni Caldi 🧱',    solid: true,  transparent: false, breakable: true, top: TILE.BRICK, bottom: TILE.BRICK, side: TILE.BRICK, sound: 'stone', color: 0xd96b52 },
+        [BLOCK.SAND]:       { name: 'Sabbia Dorata 🏖️',    solid: true,  transparent: false, breakable: true, top: TILE.SAND, bottom: TILE.SAND, side: TILE.SAND, sound: 'dirt', color: 0xf4dc96 },
+        [BLOCK.GLASS]:      { name: 'Vetro Azzurro 🪟',    solid: true,  transparent: true,  breakable: true, top: TILE.GLASS, bottom: TILE.GLASS, side: TILE.GLASS, sound: 'glass', color: 0xbae6fd },
+        [BLOCK.STAR_BLOCK]: { name: 'Blocco Stella ⭐',    solid: true,  transparent: false, breakable: true, top: TILE.STAR_BLOCK, bottom: TILE.STAR_BLOCK, side: TILE.STAR_BLOCK, sound: 'glass', color: 0x5eead4 },
+        [BLOCK.WATER]:      { name: 'Acqua Laguna 💧',     solid: false, transparent: true,  breakable: false, top: TILE.WATER, bottom: TILE.WATER, side: TILE.WATER, sound: 'water', color: 0x38bdf8 },
+        [BLOCK.BEDROCK]:    { name: 'Roccia Magica 🌌',    solid: true,  transparent: false, breakable: false, top: TILE.BEDROCK, bottom: TILE.BEDROCK, side: TILE.BEDROCK, sound: 'stone', color: 0x475569 },
+        [BLOCK.GOLD]:       { name: 'Tesoro d\'Oro ✨',    solid: true,  transparent: false, breakable: true, top: TILE.GOLD, bottom: TILE.GOLD, side: TILE.GOLD, sound: 'glass', color: 0xfbbf24 },
+        [BLOCK.BLOSSOM]:    { name: 'Albero Fiorito 🌼',   solid: true,  transparent: false, breakable: true, top: TILE.BLOSSOM, bottom: TILE.BLOSSOM, side: TILE.BLOSSOM, sound: 'grass', color: 0xfde047 }
+      };
+
+      // I 10 blocchi selezionabili nella Hotbar
+      const HOTBAR_BLOCKS = [
+        BLOCK.GRASS,
+        BLOCK.DIRT,
+        BLOCK.STONE,
+        BLOCK.PLANKS,
+        BLOCK.WOOD,
+        BLOCK.LEAVES,
+        BLOCK.BRICK,
+        BLOCK.SAND,
+        BLOCK.GLASS,
+        BLOCK.STAR_BLOCK
+      ];
+
+      const SPLASH_MESSAGES = [
+        'Costruisci, esplora e coccola i cuccioli! 🐾',
+        'Cagnolini, panda, volpine e pecorelle! 🐶🐼🦊',
+        'Costruisci castelli, razzi o case sull\'albero! 🏰',
+        'Nuvolette soffici e arcobaleni! 🌈',
+        'Un mondo tenero per tutti gli esploratori! 🧭',
+        'Fatto con simpatia per Enea! ⭐'
+      ];
+
+      // -------------------------------------------------------------------
+      // 2. STATO DEL GIOCO E DEL GIOCATORE
+      // -------------------------------------------------------------------
+      let worldData = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
+      let currentBiome = 'hills';
+      let currentSeed = 1337;
+      let isPlaying = false;
+      let isPaused = false;
+      let soundEnabled = true;
+      let touchModeEnabled = false;
+      let selectedSlot = 0;
+      let initialized = false;
+
+      // Ciclo giorno/notte (0.0 = alba, 0.25 = mezzogiorno, 0.5 = tramonto, 0.75 = notte)
+      let timeOfDay = 0.24;
+      let autoCycleTime = true;
+      let blocksPlacedCount = 0;
+      let blocksMinedCount = 0;
+      let cuddlesCount = 0;
+
+      // Stato fisica del giocatore
+      const player = {
+        x: WORLD_X / 2,
+        y: 14,
+        z: WORLD_Z / 2,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        yaw: 0,
+        pitch: -0.1,
+        radius: 0.32,
+        height: 1.72,
+        eyeHeight: 1.54,
+        onGround: false,
+        inWater: false,
+        flying: false,
+        stepTimer: 0,
+        bobPhase: 0,
+        swingAnim: 0,
+        lastSpaceTap: 0
+      };
+
+      // Stato input tastiera e touch
+      const keys = Object.create(null);
+      const touchInput = {
+        moveX: 0,
+        moveY: 0,
+        jumpHeld: false,
+        downHeld: false,
+        joystickId: null,
+        lookId: null,
+        lastLookX: 0,
+        lastLookY: 0
+      };
+
+      // Stato drag mouse (fallback quando Pointer Lock non è attivo)
+      const mouseState = {
+        dragging: false,
+        moved: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0,
+        button: 0
+      };
+
+      // Oggetti Three.js
+      let scene, camera, renderer;
+      let ambientLight, sunLight, hemiLight;
+      let sunMesh, moonMesh, cloudGroup, rainbowGroup, starField;
+      let selectionBox, handGroup, handBlockMesh;
+      let opaqueMaterial, transparentMaterial;
+      let atlasCanvas, atlasTexture, sparkleTexture;
+      let chunkMeshes = [];
+      let particles = [];
+      let cuddleParticles = [];
+      let ambientFireflies = [];
+      let mobs = [];
+      let currentTarget = null;
+      let targetedMob = null;
+      let toastTimer = null;
+
+      // Riferimenti DOM
+      const dom = {};
+
+      // -------------------------------------------------------------------
+      // 3. MOTORE AUDIO MORBIDO & GIOCOSO (WEB AUDIO API)
+      // -------------------------------------------------------------------
+      const SoundFX = {
+        ctx: null,
+        init() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (_) {}
+        },
+        playTone(freqStart, freqEnd, duration, type, volume, delay) {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime + (delay || 0);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {}
+        },
+        playNoise(duration, filterFreq, volume) {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const sampleRate = this.ctx.sampleRate;
+            const length = Math.floor(sampleRate * duration);
+            const buffer = this.ctx.createBuffer(1, length, sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.4));
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = filterFreq;
+            filter.Q.value = 1.6;
+            const gain = this.ctx.createGain();
+            gain.gain.value = volume;
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start();
+          } catch (_) {}
+        },
+        mine(materialType) {
+          if (materialType === 'stone') {
+            this.playTone(360, 240, 0.1, 'triangle', 0.12);
+            this.playNoise(0.07, 1100, 0.09);
+          } else if (materialType === 'wood') {
+            this.playTone(320, 210, 0.09, 'triangle', 0.12);
+          } else if (materialType === 'glass') {
+            this.playTone(980, 1320, 0.13, 'sine', 0.1);
+            this.playTone(1480, 1760, 0.11, 'sine', 0.07, 0.04);
+          } else {
+            this.playTone(280, 410, 0.085, 'sine', 0.11);
+            this.playNoise(0.07, 650, 0.08);
+          }
+        },
+        place(materialType) {
+          if (materialType === 'glass') {
+            this.playTone(880, 1175, 0.1, 'sine', 0.1);
+          } else {
+            this.playTone(330, 523, 0.08, 'sine', 0.11);
+          }
+        },
+        pet(species) {
+          // Allegra melodia marimba + versetto dell'animaletto!
+          this.playTone(523.25, 523.25, 0.12, 'sine', 0.1, 0);
+          this.playTone(659.25, 659.25, 0.12, 'sine', 0.1, 0.07);
+          this.playTone(783.99, 1046.5, 0.2, 'sine', 0.11, 0.14);
+          if (species === 'puppy') {
+            // Bau bau allegro!
+            this.playTone(380, 520, 0.08, 'triangle', 0.11, 0.02);
+            this.playTone(410, 560, 0.09, 'triangle', 0.11, 0.13);
+          } else if (species === 'panda') {
+            // Versetto morbido da panda
+            this.playTone(260, 340, 0.15, 'sine', 0.11, 0.03);
+            this.playTone(320, 280, 0.14, 'sine', 0.09, 0.16);
+          } else if (species === 'fox') {
+            // Yip-yip giocoso!
+            this.playTone(660, 920, 0.08, 'triangle', 0.09, 0.02);
+            this.playTone(720, 980, 0.08, 'triangle', 0.09, 0.12);
+          } else if (species === 'sheep') {
+            this.playTone(340, 390, 0.15, 'triangle', 0.09, 0.03);
+            this.playTone(390, 320, 0.17, 'triangle', 0.08, 0.17);
+          } else if (species === 'bunny') {
+            this.playTone(760, 980, 0.08, 'sine', 0.09, 0.03);
+            this.playTone(840, 1080, 0.08, 'sine', 0.09, 0.12);
+          } else {
+            // Pulcino: pio-pio!
+            this.playTone(1100, 1480, 0.08, 'sine', 0.09, 0.02);
+            this.playTone(1180, 1560, 0.09, 'sine', 0.09, 0.12);
+          }
+        },
+        step(inWater) {
+          if (inWater) {
+            this.playTone(340, 520, 0.08, 'sine', 0.05);
+          } else {
+            this.playNoise(0.04, 480 + Math.random() * 140, 0.04);
+          }
+        },
+        jump() {
+          this.playTone(310, 560, 0.12, 'sine', 0.09);
+        },
+        click() {
+          this.playTone(660, 880, 0.06, 'sine', 0.08);
+        }
+      };
+
+      // -------------------------------------------------------------------
+      // 4. GENERATORE PROCEDURALE DI TEXTURE PIXEL-ART (ATLANTE 4x4)
+      // -------------------------------------------------------------------
+      function createProceduralAtlas() {
+        const TILE_PX = 16;
+        const GRID = 4;
+        const canvas = document.createElement('canvas');
+        canvas.width = TILE_PX * GRID;
+        canvas.height = TILE_PX * GRID;
+        const ctx = canvas.getContext('2d');
+
+        let rngState = 24680;
+        function rand() {
+          rngState = (rngState * 1664525 + 1013904223) >>> 0;
+          return rngState / 4294967296;
+        }
+
+        function drawTile(tileIdx, painter) {
+          const tx = (tileIdx % GRID) * TILE_PX;
+          const ty = Math.floor(tileIdx / GRID) * TILE_PX;
+          for (let py = 0; py < TILE_PX; py++) {
+            for (let px = 0; px < TILE_PX; px++) {
+              ctx.fillStyle = painter(px, py, rand);
+              ctx.fillRect(tx + px, ty + py, 1, 1);
+            }
+          }
+        }
+
+        function shade(r, g, b, delta, a) {
+          const clamp = (v) => Math.max(0, Math.min(255, Math.round(v + delta)));
+          if (a !== undefined) return `rgba(${clamp(r)},${clamp(g)},${clamp(b)},${a})`;
+          return `rgb(${clamp(r)},${clamp(g)},${clamp(b)})`;
+        }
+
+        // 0: Erba Fiorita Top (verde brillante con margheritine bianche, gialle e azzurre)
+        drawTile(TILE.GRASS_TOP, (x, y, r) => {
+          if (x === 3 && y === 4) return '#ffffff';
+          if (x === 4 && y === 4) return '#fde047';
+          if (x === 12 && y === 11) return '#7dd3fc';
+          if (x === 11 && y === 11) return '#ffffff';
+          if (x === 9 && y === 3) return '#fef08a';
+          const v = (r() - 0.5) * 22;
+          return shade(98, 210, 102, v);
+        });
+
+        // 1: Erba Lato (bordo verde fresco + terra calda)
+        const grassLip = [4, 5, 4, 6, 5, 4, 5, 6, 4, 5, 5, 6, 4, 5, 4, 5];
+        drawTile(TILE.GRASS_SIDE, (x, y, r) => {
+          const v = (r() - 0.5) * 18;
+          if (y < grassLip[x]) {
+            if (y === 2 && (x === 4 || x === 12)) return '#fef08a';
+            return shade(96, 206, 100, v);
+          }
+          if (y === grassLip[x]) return shade(74, 168, 78, v * 0.5);
+          if (r() < 0.06) return shade(205, 174, 142, v);
+          return shade(176, 125, 86, v);
+        });
+
+        // 2: Terra Soffice
+        drawTile(TILE.DIRT, (x, y, r) => {
+          const v = (r() - 0.5) * 18;
+          if (r() < 0.06) return shade(205, 166, 132, v);
+          return shade(176, 125, 86, v);
+        });
+
+        // 3: Pietra Castello (grigio-azzurro chiaro pulito da fortezza)
+        drawTile(TILE.STONE, (x, y, r) => {
+          const band = Math.sin((x + y * 1.4) * 0.4) * 6;
+          const v = (r() - 0.5) * 14 + band;
+          if ((y === 0 || y === 8) || (y < 8 && x === 0) || (y >= 8 && x === 8)) {
+            return shade(132, 144, 160, v * 0.4);
+          }
+          return shade(172, 184, 198, v);
+        });
+
+        // 4: Assi di Legno (miele dorato caldo)
+        drawTile(TILE.PLANKS, (x, y, r) => {
+          const v = (r() - 0.5) * 12;
+          if (y % 4 === 0) return shade(182, 134, 78, v * 0.3);
+          if ((y < 4 && x === 7) || (y >= 4 && y < 8 && x === 14) || (y >= 8 && y < 12 && x === 3) || (y >= 12 && x === 10)) {
+            return shade(178, 130, 74, 0);
+          }
+          const plankTint = ((Math.floor(y / 4) % 2) === 0) ? 7 : -5;
+          return shade(228, 182, 118, v + plankTint);
+        });
+
+        // 5: Tronco Quercia Lato
+        drawTile(TILE.WOOD_SIDE, (x, y, r) => {
+          const streak = ((x % 3 === 0) ? -12 : (x % 3 === 1 ? 8 : 0));
+          const v = (r() - 0.5) * 14 + streak;
+          return shade(138, 97, 71, v);
+        });
+
+        // 6: Tronco Quercia Top
+        drawTile(TILE.WOOD_TOP, (x, y, r) => {
+          const dx = x - 7.5;
+          const dy = y - 7.5;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (x === 0 || x === 15 || y === 0 || y === 15) return shade(128, 88, 62, (r() - 0.5) * 10);
+          const ring = (Math.floor(dist) % 2 === 0) ? 12 : -8;
+          return shade(226, 188, 140, ring + (r() - 0.5) * 8);
+        });
+
+        // 7: Foglie Smeraldo 🍃 (rigogliose con piccole meline/bacche allegre)
+        drawTile(TILE.LEAVES, (x, y, r) => {
+          if ((x === 3 && y === 4) || (x === 12 && y === 10)) return '#fb7185'; // piccola mela/bacca
+          if (x === 10 && y === 3) return '#fef08a'; // fiorellino di sole
+          const n = r();
+          if (n < 0.25) return shade(52, 168, 86, 0);
+          if (n < 0.72) return shade(78, 200, 102, (r() - 0.5) * 16);
+          return shade(122, 226, 132, (r() - 0.5) * 14);
+        });
+
+        // 8: Mattoni Caldi Terracotta 🧱
+        drawTile(TILE.BRICK, (x, y, r) => {
+          const v = (r() - 0.5) * 12;
+          const row = Math.floor(y / 4);
+          const isMortarH = (y % 4 === 0);
+          const offset = (row % 2 === 0) ? 0 : 4;
+          const isMortarV = ((x + offset) % 8 === 0);
+          if (isMortarH || isMortarV) return shade(244, 236, 224, v * 0.3);
+          return shade(216, 108, 82, v + (row % 2 === 0 ? 6 : -5));
+        });
+
+        // 9: Sabbia Dorata 🏖️
+        drawTile(TILE.SAND, (x, y, r) => {
+          const v = (r() - 0.5) * 14;
+          return shade(246, 222, 156, v);
+        });
+
+        // 10: Vetro Azzurro Cristallo 🪟 (pulito e brillante con riflessi)
+        drawTile(TILE.GLASS, (x, y) => {
+          if (x === 0 || x === 15 || y === 0 || y === 15) return 'rgba(224, 242, 254, 0.96)';
+          if (x === 1 || x === 14 || y === 1 || y === 14) return 'rgba(125, 211, 252, 0.65)';
+          if ((x === 3 && y === 4) || (x === 4 && y === 3) || (x === 5 && y === 3)) return 'rgba(255, 255, 255, 0.92)';
+          if ((x === 11 && y === 12) || (x === 12 && y === 11)) return 'rgba(255, 255, 255, 0.78)';
+          return 'rgba(186, 230, 253, 0.32)';
+        });
+
+        // 11: Blocco Stella ⭐ (turchese brillante con stellina dorata al centro!)
+        const starPixels = new Set([
+          '7,3','8,3','7,4','8,4','7,5','8,5',
+          '7,10','8,10','7,11','8,11','7,12','8,12',
+          '3,7','4,7','5,7','10,7','11,7','12,7',
+          '3,8','4,8','5,8','10,8','11,8','12,8',
+          '6,6','9,6','6,9','9,9','7,7','8,7','7,8','8,8'
+        ]);
+        drawTile(TILE.STAR_BLOCK, (x, y, r) => {
+          if (x === 0 || x === 15 || y === 0 || y === 15) return shade(20, 184, 166, (r() - 0.5) * 10);
+          if (starPixels.has(`${x},${y}`)) return 'rgb(254, 240, 138)';
+          const shine = Math.sin((x - y) * 0.45) * 14;
+          return shade(72, 224, 212, shine + (r() - 0.5) * 12);
+        });
+
+        // 12: Acqua Laguna 💧
+        drawTile(TILE.WATER, (x, y, r) => {
+          const wave = Math.sin(x * 0.55 + y * 0.45) * 12;
+          return shade(56, 189, 248, wave + (r() - 0.5) * 8, 0.74);
+        });
+
+        // 13: Roccia Magica (Bedrock blu notte con stelline)
+        drawTile(TILE.BEDROCK, (x, y, r) => {
+          if (r() < 0.06) return '#fde68a';
+          const v = (r() - 0.5) * 24;
+          return shade(72, 85, 108, v);
+        });
+
+        // 14: Tesoro d'Oro ✨
+        drawTile(TILE.GOLD, (x, y, r) => {
+          if (x === 0 || x === 15 || y === 0 || y === 15) return shade(217, 152, 24, 0);
+          if ((x === 3 || x === 4) && y === 3) return 'rgb(255, 255, 235)';
+          return shade(251, 210, 68, (r() - 0.5) * 16);
+        });
+
+        // 15: Albero Fiorito Giallo-Sole 🌼 (chioma dorata primaverile)
+        drawTile(TILE.BLOSSOM, (x, y, r) => {
+          if ((x === 4 && y === 4) || (x === 11 && y === 9)) return '#ffffff';
+          const n = r();
+          if (n < 0.24) return shade(234, 179, 8, 0);
+          if (n < 0.68) return shade(253, 214, 72, (r() - 0.5) * 16);
+          return shade(254, 240, 138, (r() - 0.5) * 14);
+        });
+
+        atlasCanvas = canvas;
+        atlasTexture = new THREE.CanvasTexture(canvas);
+        atlasTexture.magFilter = THREE.NearestFilter;
+        atlasTexture.minFilter = THREE.NearestFilter;
+        atlasTexture.generateMipmaps = false;
+
+        opaqueMaterial = new THREE.MeshLambertMaterial({
+          map: atlasTexture,
+          vertexColors: true
+        });
+        transparentMaterial = new THREE.MeshLambertMaterial({
+          map: atlasTexture,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 5. ACCESSO MONDO VOXEL & RUMORE PROCEDURALE
+      // -------------------------------------------------------------------
+      function inBounds(x, y, z) {
+        return x >= 0 && x < WORLD_X && y >= 0 && y < WORLD_Y && z >= 0 && z < WORLD_Z;
+      }
+
+      function worldIndex(x, y, z) {
+        return x + WORLD_X * (z + WORLD_Z * y);
+      }
+
+      function getBlock(x, y, z) {
+        if (!inBounds(x, y, z)) return BLOCK.AIR;
+        return worldData[worldIndex(x, y, z)];
+      }
+
+      function setBlockRaw(x, y, z, id) {
+        if (!inBounds(x, y, z)) return;
+        worldData[worldIndex(x, y, z)] = id;
+      }
+
+      function hash2D(x, z, seed) {
+        let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(seed | 0, 1442695041);
+        h = (h ^ (h >>> 13)) >>> 0;
+        h = Math.imul(h, 1274126177) >>> 0;
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      }
+
+      function smoothNoise(x, z, scale, seed) {
+        const sx = x / scale;
+        const sz = z / scale;
+        const x0 = Math.floor(sx);
+        const z0 = Math.floor(sz);
+        const fx = sx - x0;
+        const fz = sz - z0;
+        const u = fx * fx * (3 - 2 * fx);
+        const v = fz * fz * (3 - 2 * fz);
+
+        const n00 = hash2D(x0, z0, seed);
+        const n10 = hash2D(x0 + 1, z0, seed);
+        const n01 = hash2D(x0, z0 + 1, seed);
+        const n11 = hash2D(x0 + 1, z0 + 1, seed);
+
+        const nx0 = n00 * (1 - u) + n10 * u;
+        const nx1 = n01 * (1 - u) + n11 * u;
+        return nx0 * (1 - v) + nx1 * v;
+      }
+
+      function placeTree(tx, ty, tz, isBlossom) {
+        const trunkH = 4 + Math.floor(hash2D(tx, tz, currentSeed + 501) * 2);
+        if (ty + trunkH + 2 >= WORLD_Y) return;
+        const leafBlock = isBlossom ? BLOCK.BLOSSOM : BLOCK.LEAVES;
+        for (let i = 0; i < trunkH; i++) {
+          setBlockRaw(tx, ty + i, tz, BLOCK.WOOD);
+        }
+        const leafStart = ty + trunkH - 2;
+        for (let ly = leafStart; ly <= ty + trunkH + 1; ly++) {
+          const rad = (ly === ty + trunkH + 1) ? 1 : 2;
+          for (let lx = tx - rad; lx <= tx + rad; lx++) {
+            for (let lz = tz - rad; lz <= tz + rad; lz++) {
+              const dist = Math.abs(lx - tx) + Math.abs(lz - tz);
+              if (rad === 2 && dist === 4) continue;
+              if (getBlock(lx, ly, lz) === BLOCK.AIR) {
+                setBlockRaw(lx, ly, lz, leafBlock);
+              }
+            }
+          }
+        }
+      }
+
+      function generateWorld(biome, seed) {
+        currentBiome = biome || 'hills';
+        currentSeed = seed !== undefined ? seed : Math.floor(Math.random() * 99999);
+        worldData.fill(BLOCK.AIR);
+        blocksPlacedCount = 0;
+        blocksMinedCount = 0;
+        cuddlesCount = 0;
+        if (dom.hudCuddles) dom.hudCuddles.textContent = '🐾 0 Coccole';
+
+        const cx = WORLD_X / 2;
+        const cz = WORLD_Z / 2;
+
+        for (let x = 0; x < WORLD_X; x++) {
+          for (let z = 0; z < WORLD_Z; z++) {
+            setBlockRaw(x, 0, z, BLOCK.BEDROCK);
+
+            let h = 8;
+            if (currentBiome === 'flat') {
+              h = 7;
+            } else if (currentBiome === 'islands') {
+              const dist = Math.hypot(x - cx, z - cz) / (WORLD_X * 0.45);
+              const n1 = smoothNoise(x, z, 11, currentSeed) * 8;
+              const n2 = smoothNoise(x, z, 5, currentSeed + 77) * 3;
+              h = Math.floor(3 + n1 + n2 - dist * 5.2);
+              h = Math.max(2, Math.min(WORLD_Y - 6, h));
+            } else {
+              // Valle Avventura: colline verdi e laghetti azzurri
+              const n1 = smoothNoise(x, z, 14, currentSeed) * 8.5;
+              const n2 = smoothNoise(x, z, 6, currentSeed + 123) * 3.2;
+              h = Math.floor(4.5 + n1 + n2);
+              h = Math.max(3, Math.min(WORLD_Y - 6, h));
+            }
+
+            for (let y = 1; y <= h; y++) {
+              let block = BLOCK.STONE;
+              if (y === h) {
+                block = (h <= WATER_LEVEL + 1 && currentBiome !== 'flat') ? BLOCK.SAND : BLOCK.GRASS;
+              } else if (y >= h - 2) {
+                block = (h <= WATER_LEVEL + 1 && currentBiome !== 'flat') ? BLOCK.SAND : BLOCK.DIRT;
+              } else if (y <= 3 && hash2D(x * 7 + y, z * 13, currentSeed + 888) > 0.94) {
+                block = BLOCK.GOLD;
+              }
+              setBlockRaw(x, y, z, block);
+            }
+
+            // Acqua laguna fino al livello WATER_LEVEL
+            if (currentBiome !== 'flat') {
+              for (let y = h + 1; y <= WATER_LEVEL; y++) {
+                setBlockRaw(x, y, z, BLOCK.WATER);
+              }
+            }
+          }
+        }
+
+        // Alberi Smeraldo 🌳 e qualche albero dorato primaverile 🌼
+        if (currentBiome !== 'flat') {
+          for (let x = 3; x < WORLD_X - 3; x++) {
+            for (let z = 3; z < WORLD_Z - 3; z++) {
+              if (Math.hypot(x - cx, z - cz) < 5) continue;
+              const chance = hash2D(x, z, currentSeed + 999);
+              const threshold = currentBiome === 'islands' ? 0.984 : 0.974;
+              if (chance > threshold) {
+                for (let y = WORLD_Y - 2; y > WATER_LEVEL + 1; y--) {
+                  if (getBlock(x, y, z) === BLOCK.GRASS) {
+                    const isBlossom = hash2D(x + 17, z + 31, currentSeed + 333) > 0.8;
+                    placeTree(x, y + 1, z, isBlossom);
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Piccolo Rifugio / Mini-Castello di benvenuto nel Prato Creativo
+        if (currentBiome === 'flat') {
+          const sx = Math.floor(cx) + 4;
+          const sz = Math.floor(cz) - 3;
+          for (let dx = 0; dx < 5; dx++) {
+            for (let dz = 0; dz < 5; dz++) {
+              setBlockRaw(sx + dx, 8, sz + dz, BLOCK.PLANKS);
+              for (let dy = 1; dy <= 3; dy++) {
+                const isWall = (dx === 0 || dx === 4 || dz === 0 || dz === 4);
+                const isDoor = (dx === 2 && dz === 0 && dy <= 2);
+                const isWin = ((dx === 0 || dx === 4) && dz === 2 && dy === 2);
+                if (isWall && !isDoor) {
+                  setBlockRaw(sx + dx, 8 + dy, sz + dz, isWin ? BLOCK.GLASS : BLOCK.STONE);
+                }
+              }
+              // Merli da castello + tetto caldo
+              const isCorner = (dx === 0 || dx === 4) && (dz === 0 || dz === 4);
+              setBlockRaw(sx + dx, 12, sz + dz, isCorner ? BLOCK.STONE : BLOCK.PLANKS);
+              if (isCorner) setBlockRaw(sx + dx, 13, sz + dz, BLOCK.STAR_BLOCK);
+            }
+          }
+          placeTree(sx - 4, 8, sz + 2, false);
+          placeTree(sx + 8, 8, sz + 3, true);
+        }
+
+        rebuildAllChunks();
+        spawnPlayerSafe();
+        spawnCuteMobs();
+      }
+
+      // -------------------------------------------------------------------
+      // 6. MESHING DEI CHUNK CON FACE CULLING & AMBIENT OCCLUSION
+      // -------------------------------------------------------------------
+      const FACES = [
+        { // +X (Destra)
+          dir: [1, 0, 0],
+          corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]],
+          shade: 0.88,
+          faceType: 'side'
+        },
+        { // -X (Sinistra)
+          dir: [-1, 0, 0],
+          corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+          shade: 0.84,
+          faceType: 'side'
+        },
+        { // +Y (Alto)
+          dir: [0, 1, 0],
+          corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
+          shade: 1.0,
+          faceType: 'top'
+        },
+        { // -Y (Basso)
+          dir: [0, -1, 0],
+          corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+          shade: 0.65,
+          faceType: 'bottom'
+        },
+        { // +Z (Davanti)
+          dir: [0, 0, 1],
+          corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+          shade: 0.94,
+          faceType: 'side'
+        },
+        { // -Z (Dietro)
+          dir: [0, 0, -1],
+          corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]],
+          shade: 0.82,
+          faceType: 'side'
+        }
+      ];
+
+      function isOpaqueAt(x, y, z) {
+        const id = getBlock(x, y, z);
+        if (id === BLOCK.AIR) return false;
+        return !BLOCK_INFO[id].transparent;
+      }
+
+      function computeVertexAO(bx, by, bz, dir, corner) {
+        // Semplice Ambient Occlusion sugli spigoli per dare profondità 3D ai cubi
+        const nx = bx + dir[0];
+        const ny = by + dir[1];
+        const nz = bz + dir[2];
+        const ox = corner[0] === 0 ? -1 : 1;
+        const oy = corner[1] === 0 ? -1 : 1;
+        const oz = corner[2] === 0 ? -1 : 1;
+
+        let occ = 0;
+        if (dir[0] !== 0) {
+          if (isOpaqueAt(nx, ny + oy, nz)) occ++;
+          if (isOpaqueAt(nx, ny, nz + oz)) occ++;
+          if (isOpaqueAt(nx, ny + oy, nz + oz)) occ++;
+        } else if (dir[1] !== 0) {
+          if (isOpaqueAt(nx + ox, ny, nz)) occ++;
+          if (isOpaqueAt(nx, ny, nz + oz)) occ++;
+          if (isOpaqueAt(nx + ox, ny, nz + oz)) occ++;
+        } else {
+          if (isOpaqueAt(nx + ox, ny, nz)) occ++;
+          if (isOpaqueAt(nx, ny + oy, nz)) occ++;
+          if (isOpaqueAt(nx + ox, ny + oy, nz)) occ++;
+        }
+        return 1.0 - occ * 0.1;
+      }
+
+      function buildChunkMesh(cx, cz) {
+        if (!chunkMeshes[cx]) chunkMeshes[cx] = [];
+        const existing = chunkMeshes[cx][cz];
+        if (existing) {
+          if (existing.opaque) {
+            scene.remove(existing.opaque);
+            existing.opaque.geometry.dispose();
+          }
+          if (existing.transparent) {
+            scene.remove(existing.transparent);
+            existing.transparent.geometry.dispose();
+          }
+        }
+
+        const op = { pos: [], norm: [], uv: [], col: [], idx: [] };
+        const tr = { pos: [], norm: [], uv: [], col: [], idx: [] };
+
+        const startX = cx * CHUNK_SIZE;
+        const startZ = cz * CHUNK_SIZE;
+        const endX = startX + CHUNK_SIZE;
+        const endZ = startZ + CHUNK_SIZE;
+        const eps = 0.002;
+
+        for (let y = 0; y < WORLD_Y; y++) {
+          for (let z = startZ; z < endZ; z++) {
+            for (let x = startX; x < endX; x++) {
+              const id = getBlock(x, y, z);
+              if (id === BLOCK.AIR) continue;
+              const info = BLOCK_INFO[id];
+              const target = info.transparent ? tr : op;
+
+              for (let f = 0; f < 6; f++) {
+                const face = FACES[f];
+                const nx = x + face.dir[0];
+                const ny = y + face.dir[1];
+                const nz = z + face.dir[2];
+                const neighborId = getBlock(nx, ny, nz);
+
+                if (info.transparent) {
+                  if (neighborId === id) continue;
+                  if (id === BLOCK.WATER && neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
+                } else {
+                  if (neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
+                }
+
+                const tileIdx = info[face.faceType];
+                const tx = tileIdx % 4;
+                const ty = Math.floor(tileIdx / 4);
+                const u0 = tx * 0.25 + eps;
+                const u1 = (tx + 1) * 0.25 - eps;
+                const v1 = 1 - ty * 0.25 - eps;
+                const v0 = 1 - (ty + 1) * 0.25 + eps;
+                const uvList = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+                const vBase = target.pos.length / 3;
+                const waterDrop = (id === BLOCK.WATER && face.faceType === 'top') ? -0.12 : 0;
+
+                for (let c = 0; c < 4; c++) {
+                  const corner = face.corners[c];
+                  const vy = y + corner[1] + (corner[1] === 1 ? waterDrop : 0);
+                  target.pos.push(x + corner[0], vy, z + corner[2]);
+                  target.norm.push(face.dir[0], face.dir[1], face.dir[2]);
+                  target.uv.push(uvList[c][0], uvList[c][1]);
+                  const ao = info.transparent ? 1.0 : computeVertexAO(x, y, z, face.dir, corner);
+                  const shadeVal = face.shade * ao;
+                  target.col.push(shadeVal, shadeVal, shadeVal);
+                }
+
+                target.idx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+              }
+            }
+          }
+        }
+
+        function createMeshFromBuffers(buf, mat) {
+          if (buf.pos.length === 0) return null;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+          geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+          geo.setIndex(buf.idx);
+          const mesh = new THREE.Mesh(geo, mat);
+          scene.add(mesh);
+          return mesh;
+        }
+
+        chunkMeshes[cx][cz] = {
+          opaque: createMeshFromBuffers(op, opaqueMaterial),
+          transparent: createMeshFromBuffers(tr, transparentMaterial)
+        };
+      }
+
+      function rebuildAllChunks() {
+        for (let cx = 0; cx < CHUNKS_X; cx++) {
+          for (let cz = 0; cz < CHUNKS_Z; cz++) {
+            buildChunkMesh(cx, cz);
+          }
+        }
+      }
+
+      function setBlockAndRebuild(x, y, z, id) {
+        if (!inBounds(x, y, z)) return;
+        setBlockRaw(x, y, z, id);
+        const cx = Math.floor(x / CHUNK_SIZE);
+        const cz = Math.floor(z / CHUNK_SIZE);
+        buildChunkMesh(cx, cz);
+        // Aggiorna anche i chunk confinanti se il blocco è sul bordo
+        const lx = x % CHUNK_SIZE;
+        const lz = z % CHUNK_SIZE;
+        if (lx === 0 && cx > 0) buildChunkMesh(cx - 1, cz);
+        if (lx === CHUNK_SIZE - 1 && cx < CHUNKS_X - 1) buildChunkMesh(cx + 1, cz);
+        if (lz === 0 && cz > 0) buildChunkMesh(cx, cz - 1);
+        if (lz === CHUNK_SIZE - 1 && cz < CHUNKS_Z - 1) buildChunkMesh(cx, cz + 1);
+      }
+
+      // -------------------------------------------------------------------
+      // 7. FISICA DEL GIOCATORE, COLLISIONI AABB & RAYCAST DDA
+      // -------------------------------------------------------------------
+      function findSurfaceY(wx, wz) {
+        const ix = Math.max(1, Math.min(WORLD_X - 2, Math.floor(wx)));
+        const iz = Math.max(1, Math.min(WORLD_Z - 2, Math.floor(wz)));
+        for (let y = WORLD_Y - 2; y >= 1; y--) {
+          const b = getBlock(ix, y, iz);
+          if (b !== BLOCK.AIR && b !== BLOCK.WATER) {
+            return y + 1;
+          }
+        }
+        return WATER_LEVEL + 2;
+      }
+
+      function spawnPlayerSafe() {
+        const sx = WORLD_X / 2 + 0.5;
+        const sz = WORLD_Z / 2 + 0.5;
+        let sy = findSurfaceY(sx, sz);
+        if (sy <= WATER_LEVEL) sy = WATER_LEVEL + 2;
+        player.x = sx;
+        player.y = sy + 0.2;
+        player.z = sz;
+        player.vx = 0;
+        player.vy = 0;
+        player.vz = 0;
+        player.yaw = 0;
+        player.pitch = -0.1;
+        player.flying = false;
+        syncFlyUI();
+      }
+
+      function collidesWithWorld(px, py, pz) {
+        const r = player.radius;
+        const minX = Math.floor(px - r);
+        const maxX = Math.floor(px + r);
+        const minY = Math.floor(py);
+        const maxY = Math.floor(py + player.height - 0.02);
+        const minZ = Math.floor(pz - r);
+        const maxZ = Math.floor(pz + r);
+
+        for (let x = minX; x <= maxX; x++) {
+          for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+              const id = getBlock(x, y, z);
+              if (id !== BLOCK.AIR && BLOCK_INFO[id].solid) {
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
+
+      function updatePlayer(dt) {
+        // Direzione di movimento da tastiera + joystick touch
+        let forward = 0;
+        let strafe = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+
+        forward += touchInput.moveY;
+        strafe += touchInput.moveX;
+
+        const mag = Math.hypot(forward, strafe);
+        if (mag > 1) {
+          forward /= mag;
+          strafe /= mag;
+        }
+
+        const sinY = Math.sin(player.yaw);
+        const cosY = Math.cos(player.yaw);
+        // Camera guarda verso (-sinY, 0, -cosY)
+        const moveDirX = -sinY * forward + cosY * strafe;
+        const moveDirZ = -cosY * forward - sinY * strafe;
+
+        const feetBlock = getBlock(Math.floor(player.x), Math.floor(player.y + 0.2), Math.floor(player.z));
+        const headBlock = getBlock(Math.floor(player.x), Math.floor(player.y + player.eyeHeight), Math.floor(player.z));
+        player.inWater = (feetBlock === BLOCK.WATER || headBlock === BLOCK.WATER);
+        dom.underwaterTint.classList.toggle('active', headBlock === BLOCK.WATER);
+
+        const baseSpeed = player.flying ? 8.8 : (player.inWater ? 3.5 : 5.4);
+        player.vx = moveDirX * baseSpeed;
+        player.vz = moveDirZ * baseSpeed;
+
+        const jumpPressed = !!(keys['Space'] || touchInput.jumpHeld);
+        const downPressed = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] || touchInput.downHeld);
+
+        if (player.flying) {
+          player.vy = 0;
+          if (jumpPressed) player.vy = 6.8;
+          if (downPressed) player.vy = -6.8;
+        } else if (player.inWater) {
+          player.vy -= 8.0 * dt;
+          if (jumpPressed) player.vy = 4.2;
+          player.vy = Math.max(-3.5, Math.min(4.5, player.vy));
+        } else {
+          player.vy -= 21.0 * dt;
+          if (jumpPressed && player.onGround) {
+            player.vy = 8.1;
+            player.onGround = false;
+            SoundFX.jump();
+          }
+          player.vy = Math.max(-24, player.vy);
+        }
+
+        // Spostamento separato su X, Z, Y con collisioni fluide
+        const nextX = Math.max(0.6, Math.min(WORLD_X - 0.6, player.x + player.vx * dt));
+        if (!collidesWithWorld(nextX, player.y, player.z)) {
+          player.x = nextX;
+        }
+
+        const nextZ = Math.max(0.6, Math.min(WORLD_Z - 0.6, player.z + player.vz * dt));
+        if (!collidesWithWorld(player.x, player.y, nextZ)) {
+          player.z = nextZ;
+        }
+
+        const nextY = player.y + player.vy * dt;
+        player.onGround = false;
+        if (!collidesWithWorld(player.x, nextY, player.z)) {
+          player.y = nextY;
+        } else {
+          if (player.vy < 0) {
+            player.onGround = true;
+            player.y = Math.floor(player.y) + 0.001;
+          }
+          player.vy = 0;
+        }
+
+        // Limiti verticali di sicurezza
+        if (player.y < 1) {
+          player.y = 1.1;
+          player.vy = 0;
+          player.onGround = true;
+        } else if (player.y > WORLD_Y + 8) {
+          player.y = WORLD_Y + 8;
+        }
+
+        // Suono passi & leggero ondeggiamento della visuale
+        const horizSpeed = Math.hypot(player.vx, player.vz);
+        if (horizSpeed > 0.5 && (player.onGround || player.inWater) && !player.flying) {
+          player.bobPhase += dt * (player.inWater ? 5.5 : 9.5);
+          player.stepTimer += dt;
+          if (player.stepTimer > (player.inWater ? 0.52 : 0.38)) {
+            player.stepTimer = 0;
+            SoundFX.step(player.inWater);
+          }
+        } else {
+          player.bobPhase *= 0.9;
+        }
+
+        const bobY = Math.sin(player.bobPhase) * 0.045;
+        camera.position.set(player.x, player.y + player.eyeHeight + bobY, player.z);
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+
+        // Animazione mano/blocco in prima persona
+        if (player.swingAnim > 0) {
+          player.swingAnim = Math.max(0, player.swingAnim - dt * 5.5);
+        }
+        const swingOffset = Math.sin(player.swingAnim * Math.PI) * 0.14;
+        handGroup.position.set(0.36 - swingOffset * 0.4, -0.3 + Math.cos(player.bobPhase) * 0.015 - swingOffset * 0.6, -0.58 - swingOffset);
+        handGroup.rotation.set(0.25 + swingOffset * 2.2, 0.55 - swingOffset, 0.08);
+      }
+
+      // Raycast Voxel DDA accurato
+      function raycastVoxel(maxDist) {
+        const ox = player.x;
+        const oy = player.y + player.eyeHeight;
+        const oz = player.z;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+
+        let x = Math.floor(ox);
+        let y = Math.floor(oy);
+        let z = Math.floor(oz);
+
+        const stepX = dir.x > 0 ? 1 : -1;
+        const stepY = dir.y > 0 ? 1 : -1;
+        const stepZ = dir.z > 0 ? 1 : -1;
+
+        const tDeltaX = dir.x !== 0 ? Math.abs(1 / dir.x) : 1e9;
+        const tDeltaY = dir.y !== 0 ? Math.abs(1 / dir.y) : 1e9;
+        const tDeltaZ = dir.z !== 0 ? Math.abs(1 / dir.z) : 1e9;
+
+        let tMaxX = dir.x !== 0 ? ((dir.x > 0 ? (x + 1 - ox) : (ox - x)) * tDeltaX) : 1e9;
+        let tMaxY = dir.y !== 0 ? ((dir.y > 0 ? (y + 1 - oy) : (oy - y)) * tDeltaY) : 1e9;
+        let tMaxZ = dir.z !== 0 ? ((dir.z > 0 ? (z + 1 - oz) : (oz - z)) * tDeltaZ) : 1e9;
+
+        let nx = 0, ny = 0, nz = 0;
+        let dist = 0;
+
+        while (dist <= maxDist) {
+          const id = getBlock(x, y, z);
+          if (id !== BLOCK.AIR && id !== BLOCK.WATER) {
+            return { x, y, z, nx, ny, nz, blockId: id };
+          }
+          if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+            x += stepX;
+            dist = tMaxX;
+            tMaxX += tDeltaX;
+            nx = -stepX; ny = 0; nz = 0;
+          } else if (tMaxY < tMaxZ) {
+            y += stepY;
+            dist = tMaxY;
+            tMaxY += tDeltaY;
+            nx = 0; ny = -stepY; nz = 0;
+          } else {
+            z += stepZ;
+            dist = tMaxZ;
+            tMaxZ += tDeltaZ;
+            nx = 0; ny = 0; nz = -stepZ;
+          }
+        }
+        return null;
+      }
+
+      // -------------------------------------------------------------------
+      // 8. PARTICELLE BLOCCHI, STELLINE COCCOLE & ANIMALETTI PUCCIOSI
+      // -------------------------------------------------------------------
+      const particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+
+      function spawnBreakParticles(bx, by, bz, colorHex) {
+        const mat = new THREE.MeshLambertMaterial({ color: colorHex });
+        for (let i = 0; i < 10; i++) {
+          const mesh = new THREE.Mesh(particleGeo, mat);
+          mesh.position.set(
+            bx + 0.2 + Math.random() * 0.6,
+            by + 0.2 + Math.random() * 0.6,
+            bz + 0.2 + Math.random() * 0.6
+          );
+          scene.add(mesh);
+          particles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 4.2,
+            vy: 2.2 + Math.random() * 3.2,
+            vz: (Math.random() - 0.5) * 4.2,
+            rotSpeed: (Math.random() - 0.5) * 8,
+            life: 0.45 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function createSparkleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 32;
+        c.height = 32;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 32, 32);
+        // Stellina dorata allegra e morbida!
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 13 : 6;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          const px = 16 + Math.cos(a) * r;
+          const py = 16 + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(13, 13, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        return new THREE.CanvasTexture(c);
+      }
+
+      function spawnCuddleBurst(x, y, z) {
+        if (!sparkleTexture) sparkleTexture = createSparkleTexture();
+        for (let i = 0; i < 8; i++) {
+          const mat = new THREE.SpriteMaterial({ map: sparkleTexture, transparent: true, opacity: 1 });
+          const sprite = new THREE.Sprite(mat);
+          sprite.position.set(
+            x + (Math.random() - 0.5) * 0.7,
+            y + 0.45 + Math.random() * 0.4,
+            z + (Math.random() - 0.5) * 0.7
+          );
+          sprite.scale.set(0.34, 0.34, 1);
+          scene.add(sprite);
+          cuddleParticles.push({
+            sprite,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: 1.4 + Math.random() * 0.9,
+            vz: (Math.random() - 0.5) * 1.1,
+            life: 0.95 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += p.rotSpeed * dt;
+          p.mesh.rotation.y += p.rotSpeed * dt;
+          const s = Math.max(0.01, p.life * 1.5);
+          p.mesh.scale.set(s, s, s);
+        }
+
+        for (let i = cuddleParticles.length - 1; i >= 0; i--) {
+          const h = cuddleParticles[i];
+          h.life -= dt;
+          if (h.life <= 0) {
+            scene.remove(h.sprite);
+            h.sprite.material.dispose();
+            cuddleParticles.splice(i, 1);
+            continue;
+          }
+          h.sprite.position.x += h.vx * dt;
+          h.sprite.position.y += h.vy * dt;
+          h.sprite.position.z += h.vz * dt;
+          h.sprite.material.opacity = Math.min(1, h.life * 1.6);
+          const sc = 0.28 + (1.1 - h.life) * 0.2;
+          h.sprite.scale.set(sc, sc, 1);
+        }
+      }
+
+      // Occhioni teneri lucidi con guanciotte morbide per tutti gli animaletti
+      function addCuteEyes(parent, headZ, eyeY, eyeSpread, headScale) {
+        const s = headScale || 1;
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+        const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const blushMat = new THREE.MeshBasicMaterial({ color: 0xfca5a5 });
+
+        [-1, 1].forEach((side) => {
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.095 * s, 0.03), eyeMat);
+          eye.position.set(side * eyeSpread, eyeY, headZ + 0.006);
+          parent.add(eye);
+
+          const shine = new THREE.Mesh(new THREE.BoxGeometry(0.032 * s, 0.032 * s, 0.032), shineMat);
+          shine.position.set(side * eyeSpread + 0.018 * s, eyeY + 0.025 * s, headZ + 0.012);
+          parent.add(shine);
+
+          const blush = new THREE.Mesh(new THREE.BoxGeometry(0.075 * s, 0.038 * s, 0.025), blushMat);
+          blush.position.set(side * (eyeSpread + 0.055 * s), eyeY - 0.06 * s, headZ + 0.004);
+          parent.add(blush);
+        });
+      }
+
+      function createCuteMob(species, x, y, z) {
+        const group = new THREE.Group();
+        const legs = [];
+        let tailMesh = null;
+        let label = 'Cagnolino Cucciolo 🐶';
+        let cuteMsg = '🐶 Bau bau! Il Cagnolino scodinzola felice! ⭐';
+        let radius = 0.62;
+        let height = 0.88;
+
+        if (species === 'puppy') {
+          const furMat = new THREE.MeshLambertMaterial({ color: 0xf2b866 });
+          const earMat = new THREE.MeshLambertMaterial({ color: 0xb97a3d });
+          const bellyMat = new THREE.MeshLambertMaterial({ color: 0xfff3d6 });
+          const collarMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+          const noseMat = new THREE.MeshBasicMaterial({ color: 0x261d18 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.72), furMat);
+          body.position.set(0, 0.42, 0);
+          group.add(body);
+
+          const collar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.14), collarMat);
+          collar.position.set(0, 0.52, 0.34);
+          group.add(collar);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.68, 0.4);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.4), furMat);
+          headGroup.add(head);
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), bellyMat);
+          snout.position.set(0, -0.07, 0.22);
+          headGroup.add(snout);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.06), noseMat);
+          nose.position.set(0, -0.03, 0.28);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.2, 0.04, 0.11, 0.95);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.12), earMat);
+            ear.position.set(s * 0.23, 0.04, 0);
+            ear.rotation.z = s * -0.22;
+            headGroup.add(ear);
+          });
+          group.add(headGroup);
+
+          tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.11), earMat);
+          tailMesh.position.set(0, 0.56, -0.4);
+          tailMesh.rotation.x = -0.5;
+          group.add(tailMesh);
+
+          [[-0.15, -0.22], [0.15, -0.22], [-0.15, 0.22], [0.15, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), furMat);
+            leg.position.set(lx, 0.12, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+        } else if (species === 'panda') {
+          label = 'Cucciolo di Panda 🐼';
+          cuteMsg = '🐼 Il Cucciolo di Panda fa un saltino di gioia! 🎋';
+          const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+          const darkMat = new THREE.MeshLambertMaterial({ color: 0x27272a });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.52, 0.78), whiteMat);
+          body.position.set(0, 0.48, 0);
+          group.add(body);
+
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.53, 0.22), darkMat);
+          band.position.set(0, 0.48, 0.18);
+          group.add(band);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.72, 0.44);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.44), whiteMat);
+          headGroup.add(head);
+
+          // Macchie scure intorno agli occhi del panda!
+          [-1, 1].forEach((s) => {
+            const patch = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.025), darkMat);
+            patch.position.set(s * 0.12, 0.03, 0.22);
+            headGroup.add(patch);
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.1), darkMat);
+            ear.position.set(s * 0.21, 0.24, 0);
+            headGroup.add(ear);
+          });
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.06), darkMat);
+          nose.position.set(0, -0.06, 0.23);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.23, 0.04, 0.12, 0.9);
+          group.add(headGroup);
+
+          [[-0.2, -0.24], [0.2, -0.24], [-0.2, 0.22], [0.2, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.18), darkMat);
+            leg.position.set(lx, 0.13, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.68;
+          height = 0.96;
+        } else if (species === 'fox') {
+          label = 'Volpina Curiosa 🦊';
+          cuteMsg = '🦊 Yip yip! La Volpina adora giocare con te! ✨';
+          const orangeMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+          const creamMat = new THREE.MeshLambertMaterial({ color: 0xfff7ed });
+          const pawMat = new THREE.MeshLambertMaterial({ color: 0x431407 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.7), orangeMat);
+          body.position.set(0, 0.38, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.56, 0.42);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.38), orangeMat);
+          headGroup.add(head);
+          const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.18), creamMat);
+          muzzle.position.set(0, -0.08, 0.24);
+          headGroup.add(muzzle);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.05), pawMat);
+          nose.position.set(0, -0.05, 0.34);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.19, 0.03, 0.1, 0.9);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.08), orangeMat);
+            ear.position.set(s * 0.14, 0.23, -0.02);
+            headGroup.add(ear);
+          });
+          group.add(headGroup);
+
+          // Coda folta con punta bianca!
+          tailMesh = new THREE.Group();
+          tailMesh.position.set(0, 0.4, -0.38);
+          const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.38), orangeMat);
+          tBase.position.set(0, 0, -0.15);
+          const tTip = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.16), creamMat);
+          tTip.position.set(0, 0, -0.38);
+          tailMesh.add(tBase, tTip);
+          group.add(tailMesh);
+
+          [[-0.14, -0.22], [0.14, -0.22], [-0.14, 0.22], [0.14, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.12), pawMat);
+            leg.position.set(lx, 0.11, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.58;
+          height = 0.8;
+        } else if (species === 'sheep') {
+          label = 'Pecorella Nuvola 🐑';
+          cuteMsg = '🐑 Bèè! La Pecorella è morbidissima e felice! ☁️';
+          const woolPalette = [0xffffff, 0xe0f2fe, 0xfef3c7, 0xdcfce7];
+          const woolColor = woolPalette[Math.floor(Math.random() * woolPalette.length)];
+          const woolMat = new THREE.MeshLambertMaterial({ color: woolColor });
+          const skinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+          const hoofMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.54, 0.84), woolMat);
+          body.position.set(0, 0.52, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.7, 0.44);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.38, 0.4), skinMat);
+          headGroup.add(head);
+          const floof = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.42), woolMat);
+          floof.position.set(0, 0.19, -0.02);
+          headGroup.add(floof);
+          addCuteEyes(headGroup, 0.2, 0.02, 0.1, 0.95);
+          group.add(headGroup);
+
+          [[-0.2, -0.24], [0.2, -0.24], [-0.2, 0.24], [0.2, 0.24]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.28, 0.15), hoofMat);
+            leg.position.set(lx, 0.14, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.65;
+          height = 0.95;
+        } else if (species === 'bunny') {
+          label = 'Coniglietto Saltellante 🐰';
+          cuteMsg = '🐰 Il Coniglietto fa un super saltino felice! ⭐';
+          const furColors = [0xffffff, 0xfde6c4, 0xe2e8f0];
+          const furMat = new THREE.MeshLambertMaterial({ color: furColors[Math.floor(Math.random() * furColors.length)] });
+          const innerEarMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.5), furMat);
+          body.position.set(0, 0.28, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.5, 0.25);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.34), furMat);
+          headGroup.add(head);
+          addCuteEyes(headGroup, 0.17, 0.02, 0.085, 0.82);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.08), furMat);
+            ear.position.set(s * 0.095, 0.28, -0.02);
+            ear.rotation.z = s * -0.14;
+            headGroup.add(ear);
+            const inner = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.085), innerEarMat);
+            inner.position.set(s * 0.095, 0.27, -0.01);
+            inner.rotation.z = s * -0.14;
+            headGroup.add(inner);
+          });
+          group.add(headGroup);
+
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), furMat);
+          tail.position.set(0, 0.26, -0.28);
+          group.add(tail);
+
+          [[-0.13, 0.12], [0.13, 0.12], [-0.13, -0.14], [0.13, -0.14]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.15), furMat);
+            leg.position.set(lx, 0.07, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.52;
+          height = 0.82;
+        } else {
+          // Pulcino Solare 🐥
+          label = 'Pulcino Solare 🐥';
+          cuteMsg = '🐥 Pio pio! Il Pulcino batte le alette contento! ☀️';
+          const yellowMat = new THREE.MeshLambertMaterial({ color: 0xfde047 });
+          const beakMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.4), yellowMat);
+          body.position.set(0, 0.32, 0);
+          group.add(body);
+          addCuteEyes(body, 0.2, 0.04, 0.095, 0.82);
+
+          const beak = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.1), beakMat);
+          beak.position.set(0, -0.02, 0.23);
+          body.add(beak);
+
+          [-1, 1].forEach((s) => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.24), yellowMat);
+            wing.position.set(s * 0.22, 0.3, 0);
+            group.add(wing);
+          });
+
+          [[-0.1, 0], [0.1, 0]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.1), beakMat);
+            leg.position.set(lx, 0.07, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.46;
+          height = 0.62;
+        }
+
+        group.position.set(x, y, z);
+        scene.add(group);
+
+        return {
+          species,
+          label,
+          cuteMsg,
+          group,
+          legs,
+          tailMesh,
+          x,
+          y,
+          z,
+          yaw: Math.random() * Math.PI * 2,
+          speed: (species === 'bunny' || species === 'fox' || species === 'chick') ? 1.55 : 1.1,
+          walkTimer: 1 + Math.random() * 3,
+          idleTimer: Math.random() * 2,
+          moving: true,
+          hopPhase: Math.random() * Math.PI * 2,
+          happyBounce: 0,
+          radius,
+          height
+        };
+      }
+
+      function clearMobs() {
+        mobs.forEach((m) => scene.remove(m.group));
+        mobs = [];
+        targetedMob = null;
+      }
+
+      function spawnCuteMobs() {
+        clearMobs();
+        const speciesList = [
+          'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick',
+          'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick'
+        ];
+        const cx = WORLD_X / 2;
+        const cz = WORLD_Z / 2;
+
+        speciesList.forEach((sp, i) => {
+          let mx = cx + 4, mz = cz + 4, my = WATER_LEVEL + 2;
+          for (let tries = 0; tries < 25; tries++) {
+            const dist = i < 4 ? (3.5 + Math.random() * 5.0) : (5 + Math.random() * 16);
+            const ang = Math.random() * Math.PI * 2;
+            mx = Math.max(3, Math.min(WORLD_X - 4, cx + Math.cos(ang) * dist));
+            mz = Math.max(3, Math.min(WORLD_Z - 4, cz + Math.sin(ang) * dist));
+            my = findSurfaceY(mx, mz);
+            const below = getBlock(Math.floor(mx), my - 1, Math.floor(mz));
+            if (below !== BLOCK.WATER && below !== BLOCK.LEAVES && below !== BLOCK.BLOSSOM) break;
+          }
+          mobs.push(createCuteMob(sp, mx, my, mz));
+        });
+      }
+
+      function updateMobs(dt, timeSec) {
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+
+          if (m.happyBounce > 0) {
+            m.happyBounce = Math.max(0, m.happyBounce - dt * 2.4);
+          }
+
+          // Scodinzolio allegro per cagnolino e volpina!
+          if (m.tailMesh) {
+            const wagSpeed = m.happyBounce > 0 ? 22 : 7;
+            m.tailMesh.rotation.y = Math.sin(timeSec * wagSpeed + i) * 0.45;
+          }
+
+          const distToPlayer = Math.hypot(player.x - m.x, player.z - m.z);
+          if (m.moving) {
+            m.walkTimer -= dt;
+            const nx = m.x + Math.sin(m.yaw) * m.speed * dt;
+            const nz = m.z + Math.cos(m.yaw) * m.speed * dt;
+
+            if (nx > 2 && nx < WORLD_X - 3 && nz > 2 && nz < WORLD_Z - 3) {
+              const targetY = findSurfaceY(nx, nz);
+              const groundBlock = getBlock(Math.floor(nx), targetY - 1, Math.floor(nz));
+              if (Math.abs(targetY - m.y) <= 1.05 && groundBlock !== BLOCK.WATER) {
+                m.x = nx;
+                m.z = nz;
+                m.y += (targetY - m.y) * Math.min(1, dt * 10);
+              } else {
+                m.yaw += Math.PI * (0.6 + Math.random() * 0.8);
+              }
+            } else {
+              m.yaw += Math.PI * 0.85;
+            }
+
+            m.hopPhase += dt * (m.species === 'bunny' ? 9.5 : 6.5);
+            const legSwing = Math.sin(m.hopPhase) * 0.45;
+            m.legs.forEach((leg, idx) => {
+              leg.rotation.x = idx % 2 === 0 ? legSwing : -legSwing;
+            });
+
+            if (m.walkTimer <= 0) {
+              m.moving = false;
+              m.idleTimer = 1.4 + Math.random() * 2.8;
+            }
+          } else {
+            m.idleTimer -= dt;
+            m.legs.forEach((leg) => { leg.rotation.x *= 0.85; });
+            if (distToPlayer < 4.8 && isPlaying) {
+              const desiredYaw = Math.atan2(player.x - m.x, player.z - m.z);
+              m.yaw += Math.sin(desiredYaw - m.yaw) * Math.min(1, dt * 4);
+            }
+            if (m.idleTimer <= 0) {
+              m.moving = true;
+              m.walkTimer = 1.8 + Math.random() * 3.2;
+              m.yaw += (Math.random() - 0.5) * 2.4;
+            }
+          }
+
+          const bunnyHop = (m.species === 'bunny' && m.moving) ? Math.abs(Math.sin(m.hopPhase)) * 0.24 : 0;
+          const cuddleJump = Math.sin(m.happyBounce * Math.PI) * 0.55;
+          m.group.position.set(m.x, m.y + bunnyHop + cuddleJump, m.z);
+          m.group.rotation.y = m.yaw;
+        }
+      }
+
+      function raycastMob(maxDist) {
+        const ox = player.x;
+        const oy = player.y + player.eyeHeight;
+        const oz = player.z;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+
+        let closest = null;
+        let closestDist = maxDist;
+
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          const cx = m.x;
+          const cy = m.y + m.height * 0.5;
+          const cz = m.z;
+          const vx = cx - ox;
+          const vy = cy - oy;
+          const vz = cz - oz;
+          const proj = vx * dir.x + vy * dir.y + vz * dir.z;
+          if (proj < 0.3 || proj > closestDist) continue;
+          const px = ox + dir.x * proj;
+          const py = oy + dir.y * proj;
+          const pz = oz + dir.z * proj;
+          const perpDist = Math.hypot(cx - px, cy - py, cz - pz);
+          if (perpDist <= m.radius) {
+            closestDist = proj;
+            closest = m;
+          }
+        }
+        return closest;
+      }
+
+      function petMob(mob) {
+        if (!mob) return;
+        player.swingAnim = 1.0;
+        mob.happyBounce = 1.0;
+        mob.moving = false;
+        mob.idleTimer = 2.6;
+        mob.yaw = Math.atan2(player.x - mob.x, player.z - mob.z);
+        cuddlesCount++;
+        dom.hudCuddles.textContent = `🐾 ${cuddlesCount} Coccol${cuddlesCount === 1 ? 'a' : 'e'}`;
+        spawnCuddleBurst(mob.x, mob.y + mob.height * 0.65, mob.z);
+        SoundFX.pet(mob.species);
+        showToast(mob.cuteMsg);
+      }
+
+      // Farfalline & lucciole colorate (giallo sole, azzurro cielo, menta, corallo)
+      function initAmbientFireflies() {
+        const geo = new THREE.BoxGeometry(0.12, 0.08, 0.12);
+        const palette = [0xfef08a, 0x7dd3fc, 0x6ee7b7, 0xfdba74];
+        for (let i = 0; i < 30; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: palette[i % palette.length],
+            transparent: true,
+            opacity: 0.9
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(
+            3 + Math.random() * (WORLD_X - 6),
+            WATER_LEVEL + 2.5 + Math.random() * 10,
+            3 + Math.random() * (WORLD_Z - 6)
+          );
+          scene.add(mesh);
+          ambientFireflies.push({
+            mesh,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.7 + Math.random() * 0.8
+          });
+        }
+      }
+
+      function updateAmbientFireflies(dt) {
+        for (let i = 0; i < ambientFireflies.length; i++) {
+          const f = ambientFireflies[i];
+          f.phase += dt * f.speed * 2.2;
+          f.mesh.position.x += Math.cos(f.phase) * 0.5 * dt;
+          f.mesh.position.y += Math.sin(f.phase * 1.6) * 0.35 * dt;
+          f.mesh.position.z += Math.sin(f.phase * 0.9) * 0.5 * dt;
+          f.mesh.rotation.y += dt * 2.4;
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 9. AZIONI DI SCAVO, PIAZZAMENTO & COCCOLE
+      // -------------------------------------------------------------------
+      function mineTargetBlock() {
+        const mobHit = raycastMob(5.5);
+        if (mobHit) {
+          petMob(mobHit);
+          return;
+        }
+        player.swingAnim = 1.0;
+        const hit = raycastVoxel(6.2);
+        if (!hit) return;
+        const info = BLOCK_INFO[hit.blockId];
+        if (!info.breakable) {
+          showToast('🌌 La Roccia Magica sul fondo è indistruttibile!');
+          SoundFX.mine('stone');
+          return;
+        }
+        setBlockAndRebuild(hit.x, hit.y, hit.z, BLOCK.AIR);
+        spawnBreakParticles(hit.x, hit.y, hit.z, info.color);
+        SoundFX.mine(info.sound);
+        blocksMinedCount++;
+      }
+
+      function playerOverlapsBlock(bx, by, bz) {
+        const minX = player.x - player.radius;
+        const maxX = player.x + player.radius;
+        const minY = player.y;
+        const maxY = player.y + player.height;
+        const minZ = player.z - player.radius;
+        const maxZ = player.z + player.radius;
+        return (
+          maxX > bx && minX < bx + 1 &&
+          maxY > by && minY < by + 1 &&
+          maxZ > bz && minZ < bz + 1
+        );
+      }
+
+      function placeSelectedBlock() {
+        const mobHit = raycastMob(5.5);
+        if (mobHit) {
+          petMob(mobHit);
+          return;
+        }
+        player.swingAnim = 1.0;
+        const hit = raycastVoxel(6.2);
+        if (!hit) return;
+        const tx = hit.x + hit.nx;
+        const ty = hit.y + hit.ny;
+        const tz = hit.z + hit.nz;
+        if (!inBounds(tx, ty, tz)) return;
+
+        const blockId = HOTBAR_BLOCKS[selectedSlot];
+        if (BLOCK_INFO[blockId].solid && playerOverlapsBlock(tx, ty, tz)) {
+          return;
+        }
+        setBlockAndRebuild(tx, ty, tz, blockId);
+        SoundFX.place(BLOCK_INFO[blockId].sound);
+        blocksPlacedCount++;
+      }
+
+      // -------------------------------------------------------------------
+      // 10. HOTBAR CON ICONE PIXEL-ART ESTRATTE DALL'ATLANTE
+      // -------------------------------------------------------------------
+      function buildHotbarUI() {
+        dom.hotbar.innerHTML = '';
+        HOTBAR_BLOCKS.forEach((blockId, index) => {
+          const info = BLOCK_INFO[blockId];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'hotbar-slot' + (index === selectedSlot ? ' selected' : '');
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', index === selectedSlot ? 'true' : 'false');
+          btn.setAttribute('aria-label', info.name);
+          btn.title = `${index === 9 ? 0 : index + 1}: ${info.name}`;
+
+          const keyLabel = document.createElement('span');
+          keyLabel.className = 'slot-key';
+          keyLabel.textContent = index === 9 ? '0' : String(index + 1);
+
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 16;
+          iconCanvas.height = 16;
+          const ictx = iconCanvas.getContext('2d');
+          const tileIdx = info.side !== undefined ? info.side : info.top;
+          const sx = (tileIdx % 4) * 16;
+          const sy = Math.floor(tileIdx / 4) * 16;
+          ictx.imageSmoothingEnabled = false;
+          ictx.drawImage(atlasCanvas, sx, sy, 16, 16, 0, 0, 16, 16);
+
+          btn.appendChild(keyLabel);
+          btn.appendChild(iconCanvas);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectHotbarSlot(index);
+            SoundFX.click();
+          });
+          dom.hotbar.appendChild(btn);
+        });
+        updateHotbarSelectionUI();
+      }
+
+      function selectHotbarSlot(index) {
+        selectedSlot = ((index % HOTBAR_BLOCKS.length) + HOTBAR_BLOCKS.length) % HOTBAR_BLOCKS.length;
+        updateHotbarSelectionUI();
+        updateHandBlockVisual();
+      }
+
+      function updateHotbarSelectionUI() {
+        const slots = dom.hotbar.querySelectorAll('.hotbar-slot');
+        slots.forEach((el, idx) => {
+          const active = idx === selectedSlot;
+          el.classList.toggle('selected', active);
+          el.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+        dom.blockNameLabel.textContent = BLOCK_INFO[HOTBAR_BLOCKS[selectedSlot]].name;
+      }
+
+      // -------------------------------------------------------------------
+      // 11. SCENA THREE.JS, CIELO SOLARE, SOLE SORRIDENTE & ARCOBALENO
+      // -------------------------------------------------------------------
+      function createCuteCelestialTexture(bgHex, blushHex, sleeping) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 64, 64);
+
+        ctx.fillStyle = blushHex;
+        ctx.beginPath();
+        ctx.ellipse(15, 39, 6, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(49, 39, 6, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#334155';
+        ctx.fillStyle = '#334155';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+
+        if (sleeping) {
+          ctx.beginPath();
+          ctx.arc(21, 30, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(43, 30, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(21, 29, 4.5, 0, Math.PI * 2);
+          ctx.arc(43, 29, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(22.5, 27.5, 1.7, 0, Math.PI * 2);
+          ctx.arc(44.5, 27.5, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(32, 36, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        return tex;
+      }
+
+      function initThreeScene() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87d8ff);
+        scene.fog = new THREE.Fog(0x87d8ff, 26, 68);
+
+        camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 140);
+        camera.rotation.order = 'YXZ';
+
+        renderer = new THREE.WebGLRenderer({
+          canvas: dom.canvas,
+          antialias: false,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        // Luci naturali e calde
+        ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+        scene.add(ambientLight);
+
+        hemiLight = new THREE.HemisphereLight(0xdbf4ff, 0x86efac, 0.42);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xfffbeb, 0.65);
+        sunLight.position.set(30, 50, 20);
+        scene.add(sunLight);
+
+        // Sole sorridente e Luna assonnata
+        const sunTex = createCuteCelestialTexture('#fde047', '#fb923c', false);
+        const moonTex = createCuteCelestialTexture('#e2e8f0', '#93c5fd', true);
+        sunMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(6.4, 6.4, 6.4),
+          new THREE.MeshBasicMaterial({ map: sunTex, fog: false })
+        );
+        scene.add(sunMesh);
+
+        moonMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(5.0, 5.0, 5.0),
+          new THREE.MeshBasicMaterial({ map: moonTex, fog: false })
+        );
+        scene.add(moonMesh);
+
+        // Arcobaleno 3D allegro nel cielo! 🌈
+        rainbowGroup = new THREE.Group();
+        const rainbowColors = [0xf87171, 0xfb923c, 0xfde047, 0x4ade80, 0x38bdf8, 0xa78bfa];
+        rainbowColors.forEach((hex, idx) => {
+          const arcGeo = new THREE.TorusGeometry(28 - idx * 1.15, 0.52, 6, 36, Math.PI);
+          const arcMat = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 0.42,
+            fog: false
+          });
+          const arc = new THREE.Mesh(arcGeo, arcMat);
+          rainbowGroup.add(arc);
+        });
+        rainbowGroup.position.set(WORLD_X / 2, 7, -18);
+        scene.add(rainbowGroup);
+
+        // Stelline notturne ✨
+        const starPositions = [];
+        for (let i = 0; i < 160; i++) {
+          starPositions.push(
+            (Math.random() - 0.5) * 140 + WORLD_X / 2,
+            26 + Math.random() * 40,
+            (Math.random() - 0.5) * 140 + WORLD_Z / 2
+          );
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        starField = new THREE.Points(
+          starGeo,
+          new THREE.PointsMaterial({ color: 0xfff8dc, size: 0.85, transparent: true, opacity: 0, fog: false })
+        );
+        scene.add(starField);
+
+        // Nuvole soffici 3D bianche a doppio strato ☁️
+        cloudGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+        for (let i = 0; i < 16; i++) {
+          const cObj = new THREE.Group();
+          const w = 4 + Math.floor(Math.random() * 5);
+          const d = 3 + Math.floor(Math.random() * 3);
+          const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, d), cloudMat);
+          const puff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 0.8, d * 0.65), cloudMat);
+          puff.position.y = 0.7;
+          cObj.add(base, puff);
+          cObj.position.set(
+            Math.random() * WORLD_X,
+            WORLD_Y + 4 + Math.random() * 4,
+            Math.random() * WORLD_Z
+          );
+          cloudGroup.add(cObj);
+        }
+        scene.add(cloudGroup);
+
+        // Contorno wireframe dorato-azzurro attorno al blocco puntato
+        const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015));
+        selectionBox = new THREE.LineSegments(
+          boxEdges,
+          new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.75 })
+        );
+        selectionBox.visible = false;
+        scene.add(selectionBox);
+
+        // Blocco 3D tenuto in mano
+        handGroup = new THREE.Group();
+        const handGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+        handBlockMesh = new THREE.Mesh(handGeo, new THREE.MeshLambertMaterial({ color: 0x5cd65c }));
+        handGroup.add(handBlockMesh);
+        camera.add(handGroup);
+        scene.add(camera);
+
+        // Farfalline & lucciole luminose
+        initAmbientFireflies();
+      }
+
+      function updateHandBlockVisual() {
+        const blockId = HOTBAR_BLOCKS[selectedSlot];
+        const info = BLOCK_INFO[blockId];
+        handBlockMesh.material.color.setHex(info.color);
+        handBlockMesh.material.transparent = info.transparent;
+        handBlockMesh.material.opacity = info.transparent ? 0.65 : 1.0;
+      }
+
+      const skyDay = new THREE.Color(0x87d8ff);     // Azzurro cielo limpido
+      const skySunset = new THREE.Color(0xfdba74);  // Tramonto dorato-arancio caldo
+      const skyNight = new THREE.Color(0x1e2952);   // Notte blu stellata accogliente
+      const tempSky = new THREE.Color();
+
+      function updateSkyAndClouds(dt) {
+        if (autoCycleTime && isPlaying && !isPaused) {
+          timeOfDay = (timeOfDay + dt * 0.004) % 1.0;
+        }
+
+        const angle = timeOfDay * Math.PI * 2;
+        const sunY = Math.sin(angle);
+        const sunX = Math.cos(angle);
+        const cx = WORLD_X / 2;
+        const cz = WORLD_Z / 2;
+
+        sunMesh.position.set(cx + sunX * 56, 9 + sunY * 56, cz - 14);
+        sunMesh.lookAt(cx, 8, cz);
+        moonMesh.position.set(cx - sunX * 56, 9 - sunY * 56, cz - 14);
+        moonMesh.lookAt(cx, 8, cz);
+        sunLight.position.set(sunX * 40, Math.max(10, sunY * 45), -15);
+
+        let phaseLabel = '☀️ Giorno';
+        if (sunY > 0.22) {
+          tempSky.copy(skyDay);
+          ambientLight.intensity = 0.74;
+          sunLight.intensity = 0.65;
+          starField.material.opacity = 0;
+          rainbowGroup.visible = true;
+          phaseLabel = '☀️ Giorno';
+        } else if (sunY > -0.15) {
+          const t = (sunY + 0.15) / 0.37;
+          if (t > 0.5) {
+            tempSky.copy(skySunset).lerp(skyDay, (t - 0.5) * 2);
+          } else {
+            tempSky.copy(skyNight).lerp(skySunset, t * 2);
+          }
+          ambientLight.intensity = 0.45 + t * 0.28;
+          sunLight.intensity = 0.3 + t * 0.35;
+          starField.material.opacity = Math.max(0, (0.5 - t) * 1.4);
+          rainbowGroup.visible = t > 0.35;
+          phaseLabel = timeOfDay < 0.5 ? '🌅 Alba' : '🌇 Tramonto';
+        } else {
+          tempSky.copy(skyNight);
+          ambientLight.intensity = 0.4;
+          sunLight.intensity = 0.2;
+          starField.material.opacity = 0.92;
+          rainbowGroup.visible = false;
+          phaseLabel = '🌙 Notte Stellata';
+        }
+
+        scene.background.copy(tempSky);
+        scene.fog.color.copy(tempSky);
+        dom.timeBadge.textContent = phaseLabel;
+
+        cloudGroup.children.forEach((cloud) => {
+          cloud.position.x += dt * 0.65;
+          if (cloud.position.x > WORLD_X + 8) cloud.position.x = -8;
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 12. SALVATAGGIO & CARICAMENTO NEL BROWSER (COMPRESSIONE RLE)
+      // -------------------------------------------------------------------
+      function encodeRLE(arr) {
+        const out = [];
+        let i = 0;
+        while (i < arr.length) {
+          const val = arr[i];
+          let count = 1;
+          while (i + count < arr.length && arr[i + count] === val && count < 65535) {
+            count++;
+          }
+          out.push(val, count);
+          i += count;
+        }
+        return out;
+      }
+
+      function decodeRLE(rle, targetArr) {
+        let idx = 0;
+        for (let i = 0; i < rle.length; i += 2) {
+          const val = rle[i];
+          const count = rle[i + 1];
+          for (let c = 0; c < count && idx < targetArr.length; c++) {
+            targetArr[idx++] = val;
+          }
+        }
+      }
+
+      function saveWorldToStorage(silent) {
+        try {
+          const payload = {
+            version: 2,
+            biome: currentBiome,
+            seed: currentSeed,
+            timeOfDay,
+            blocksPlacedCount,
+            blocksMinedCount,
+            cuddlesCount,
+            player: {
+              x: player.x, y: player.y, z: player.z,
+              yaw: player.yaw, pitch: player.pitch, flying: player.flying
+            },
+            rle: encodeRLE(worldData)
+          };
+          localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+          if (!silent) showToast('💾 Mondo EneaCraft salvato!');
+          updateSavedButtonVisibility();
+          return true;
+        } catch (err) {
+          if (!silent) showToast('⚠️ Salvataggio locale non disponibile in questo browser.');
+          return false;
+        }
+      }
+
+      function loadWorldFromStorage() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          const data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.rle)) return false;
+
+          currentBiome = data.biome || 'hills';
+          currentSeed = data.seed || 1337;
+          timeOfDay = typeof data.timeOfDay === 'number' ? data.timeOfDay : 0.24;
+          blocksPlacedCount = data.blocksPlacedCount || 0;
+          blocksMinedCount = data.blocksMinedCount || 0;
+          cuddlesCount = data.cuddlesCount || 0;
+          if (dom.hudCuddles) {
+            dom.hudCuddles.textContent = `🐾 ${cuddlesCount} Coccol${cuddlesCount === 1 ? 'a' : 'e'}`;
+          }
+
+          worldData.fill(BLOCK.AIR);
+          decodeRLE(data.rle, worldData);
+          rebuildAllChunks();
+          spawnCuteMobs();
+
+          if (data.player) {
+            player.x = data.player.x;
+            player.y = data.player.y;
+            player.z = data.player.z;
+            player.yaw = data.player.yaw || 0;
+            player.pitch = data.player.pitch || 0;
+            player.flying = !!data.player.flying;
+            syncFlyUI();
+          } else {
+            spawnPlayerSafe();
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function updateSavedButtonVisibility() {
+        let hasSave = false;
+        try {
+          hasSave = !!localStorage.getItem(SAVE_KEY);
+        } catch (_) {
+          hasSave = false;
+        }
+        dom.btnContinueSaved.classList.toggle('hidden', !hasSave);
+      }
+
+      // -------------------------------------------------------------------
+      // 13. GESTIONE UI, POINTER LOCK & TOAST
+      // -------------------------------------------------------------------
+      function showToast(msg) {
+        dom.toast.textContent = msg;
+        dom.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          dom.toast.classList.remove('show');
+        }, 2300);
+      }
+
+      function syncFlyUI() {
+        if (!dom.btnFly) return;
+        dom.btnFly.classList.toggle('active-mode', player.flying);
+        dom.btnFly.setAttribute('aria-pressed', player.flying ? 'true' : 'false');
+        dom.hudMode.textContent = player.flying ? '🪁 Modalità Volo' : '🥾 Cammina';
+        dom.touchDownLbl.textContent = player.flying ? 'Scendi' : 'Vola';
+      }
+
+      function toggleFlyMode() {
+        player.flying = !player.flying;
+        player.vy = 0;
+        syncFlyUI();
+        showToast(player.flying ? '🪁 Volo attivato! (Spazio sali, Shift scendi)' : '🥾 Modalità Camminata');
+      }
+
+      function requestPointerLockSafe() {
+        try {
+          if (dom.canvas && dom.canvas.requestPointerLock) {
+            const res = dom.canvas.requestPointerLock();
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      function exitPointerLockSafe() {
+        try {
+          if (document.pointerLockElement && document.exitPointerLock) {
+            document.exitPointerLock();
+          }
+        } catch (_) {}
+      }
+
+      function enterGameUI() {
+        isPlaying = true;
+        isPaused = false;
+        dom.startScreen.classList.add('hidden');
+        dom.pauseScreen.classList.add('hidden');
+        dom.hudTop.classList.remove('hidden');
+        dom.hotbarWrap.classList.remove('hidden');
+        dom.crosshair.classList.add('visible');
+        dom.desktopHint.classList.toggle('hidden', touchModeEnabled);
+        dom.touchControls.classList.toggle('visible', touchModeEnabled);
+      }
+
+      function openPauseMenu() {
+        if (!isPlaying || isPaused) return;
+        isPaused = true;
+        exitPointerLockSafe();
+        dom.pauseStats.textContent = `🐾 Coccole: ${cuddlesCount} · Blocchi piazzati: ${blocksPlacedCount} · Scavati: ${blocksMinedCount}`;
+        dom.pauseScreen.classList.remove('hidden');
+        dom.crosshair.classList.remove('visible');
+        dom.petPrompt.classList.remove('visible');
+        dom.touchControls.classList.remove('visible');
+      }
+
+      function resumeGame() {
+        if (!isPlaying) return;
+        isPaused = false;
+        dom.pauseScreen.classList.add('hidden');
+        dom.crosshair.classList.add('visible');
+        dom.touchControls.classList.toggle('visible', touchModeEnabled);
+        if (!touchModeEnabled) requestPointerLockSafe();
+      }
+
+      function returnToTitleScreen() {
+        isPlaying = false;
+        isPaused = false;
+        exitPointerLockSafe();
+        dom.pauseScreen.classList.add('hidden');
+        dom.hudTop.classList.add('hidden');
+        dom.hotbarWrap.classList.add('hidden');
+        dom.crosshair.classList.remove('visible');
+        dom.petPrompt.classList.remove('visible');
+        dom.desktopHint.classList.add('hidden');
+        dom.touchControls.classList.remove('visible');
+        dom.startScreen.classList.remove('hidden');
+        updateSavedButtonVisibility();
+      }
+
+      // -------------------------------------------------------------------
+      // 14. EVENT LISTENERS (TASTIERA, MOUSE, POINTER LOCK & TOUCH)
+      // -------------------------------------------------------------------
+      function setupEventListeners() {
+        // Selezione bioma nella schermata iniziale
+        document.querySelectorAll('.world-option').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            SoundFX.init();
+            SoundFX.click();
+            document.querySelectorAll('.world-option').forEach((b) => {
+              b.classList.remove('selected');
+              b.setAttribute('aria-checked', 'false');
+            });
+            btn.classList.add('selected');
+            btn.setAttribute('aria-checked', 'true');
+            currentBiome = btn.dataset.biome;
+          });
+        });
+
+        // Avvio Nuovo Mondo
+        dom.btnStartNew.addEventListener('click', () => {
+          SoundFX.init();
+          SoundFX.click();
+          generateWorld(currentBiome);
+          enterGameUI();
+          if (!touchModeEnabled) requestPointerLockSafe();
+          showToast('🌿 Benvenuto in EneaCraft! Esplora e coccola i cuccioli! 🐾');
+        });
+
+        // Continua Mondo Salvato
+        dom.btnContinueSaved.addEventListener('click', () => {
+          SoundFX.init();
+          SoundFX.click();
+          if (loadWorldFromStorage()) {
+            enterGameUI();
+            if (!touchModeEnabled) requestPointerLockSafe();
+            showToast('💾 Mondo caricato! Bentornato!');
+          } else {
+            showToast('⚠️ Nessun salvataggio valido trovato.');
+          }
+        });
+
+        // Pulsanti HUD superiore
+        dom.btnFly.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          toggleFlyMode();
+        });
+
+        dom.btnCycleTime.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          timeOfDay = (timeOfDay + 0.25) % 1.0;
+          showToast('🌈 Ora del giorno cambiata!');
+        });
+
+        dom.btnToggleTouch.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          touchModeEnabled = !touchModeEnabled;
+          dom.btnToggleTouch.classList.toggle('active-mode', touchModeEnabled);
+          dom.btnToggleTouch.setAttribute('aria-pressed', touchModeEnabled ? 'true' : 'false');
+          dom.touchControls.classList.toggle('visible', touchModeEnabled && isPlaying && !isPaused);
+          dom.desktopHint.classList.toggle('hidden', touchModeEnabled);
+          if (touchModeEnabled) exitPointerLockSafe();
+        });
+
+        dom.btnSound.addEventListener('click', (e) => {
+          e.stopPropagation();
+          soundEnabled = !soundEnabled;
+          dom.btnSound.textContent = soundEnabled ? '🎵 Audio' : '🔇 Muto';
+          dom.btnSound.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+        });
+
+        dom.btnPause.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          openPauseMenu();
+        });
+
+        // Pulsanti Menu Pausa
+        dom.btnResume.addEventListener('click', () => {
+          SoundFX.click();
+          resumeGame();
+        });
+
+        dom.btnSaveWorld.addEventListener('click', () => {
+          SoundFX.click();
+          saveWorldToStorage(false);
+        });
+
+        dom.btnTeleportSpawn.addEventListener('click', () => {
+          SoundFX.click();
+          spawnPlayerSafe();
+          resumeGame();
+          showToast('🏡 Tornato allo spawn!');
+        });
+
+        dom.btnBackTitle.addEventListener('click', () => {
+          SoundFX.click();
+          if (dom.confirmDialog && typeof dom.confirmDialog.showModal === 'function') {
+            dom.confirmDialog.showModal();
+          } else {
+            saveWorldToStorage(true);
+            returnToTitleScreen();
+          }
+        });
+
+        dom.confirmCancel.addEventListener('click', () => {
+          SoundFX.click();
+          dom.confirmDialog.close();
+        });
+
+        dom.confirmOk.addEventListener('click', () => {
+          SoundFX.click();
+          saveWorldToStorage(true);
+          dom.confirmDialog.close();
+          returnToTitleScreen();
+        });
+
+        // Tastiera Desktop
+        window.addEventListener('keydown', (e) => {
+          if (!isPlaying) return;
+
+          if (e.code === 'KeyP' || e.code === 'Escape') {
+            if (isPaused) resumeGame();
+            else openPauseMenu();
+            return;
+          }
+          if (isPaused) return;
+
+          if (e.code === 'Space' && !keys['Space']) {
+            const now = performance.now();
+            if (now - player.lastSpaceTap < 280) {
+              toggleFlyMode();
+              player.lastSpaceTap = 0;
+            } else {
+              player.lastSpaceTap = now;
+            }
+          }
+
+          keys[e.code] = true;
+
+          if (e.code === 'KeyV') toggleFlyMode();
+          if (e.code === 'KeyT') {
+            timeOfDay = (timeOfDay + 0.25) % 1.0;
+            showToast('🌈 Ora cambiata!');
+          }
+          if (e.code === 'KeyE' || e.code === 'KeyF') placeSelectedBlock();
+          if (e.code === 'KeyQ') mineTargetBlock();
+
+          // Tasti 1..9 e 0 per la Hotbar
+          if (e.key >= '1' && e.key <= '9') {
+            selectHotbarSlot(parseInt(e.key, 10) - 1);
+          } else if (e.key === '0') {
+            selectHotbarSlot(9);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+        });
+
+        // Rotella del mouse per cambiare blocco
+        window.addEventListener('wheel', (e) => {
+          if (!isPlaying || isPaused) return;
+          selectHotbarSlot(selectedSlot + (e.deltaY > 0 ? 1 : -1));
+        }, { passive: true });
+
+        // Impedisci menu contestuale sul canvas
+        dom.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Mouse su Canvas (Pointer Lock + fallback fluido trascina-per-guardare)
+        dom.canvas.addEventListener('mousedown', (e) => {
+          if (!isPlaying || isPaused) return;
+          SoundFX.init();
+
+          if (document.pointerLockElement === dom.canvas) {
+            if (e.button === 0) mineTargetBlock();
+            else if (e.button === 2) placeSelectedBlock();
+            return;
+          }
+
+          // Fallback se Pointer Lock non è attivo: distingue drag (guarda) da click (azione)
+          mouseState.dragging = true;
+          mouseState.moved = false;
+          mouseState.downX = e.clientX;
+          mouseState.downY = e.clientY;
+          mouseState.lastX = e.clientX;
+          mouseState.lastY = e.clientY;
+          mouseState.button = e.button;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isPlaying || isPaused) return;
+          if (document.pointerLockElement === dom.canvas) {
+            player.yaw -= e.movementX * 0.0024;
+            player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - e.movementY * 0.0024));
+          } else if (mouseState.dragging) {
+            const dx = e.clientX - mouseState.lastX;
+            const dy = e.clientY - mouseState.lastY;
+            mouseState.lastX = e.clientX;
+            mouseState.lastY = e.clientY;
+            if (Math.hypot(e.clientX - mouseState.downX, e.clientY - mouseState.downY) > 6) {
+              mouseState.moved = true;
+            }
+            player.yaw -= dx * 0.0042;
+            player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * 0.0042));
+          }
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!mouseState.dragging) return;
+          const wasClick = !mouseState.moved;
+          const btn = mouseState.button;
+          mouseState.dragging = false;
+
+          if (wasClick && isPlaying && !isPaused) {
+            if (btn === 0) {
+              mineTargetBlock();
+              if (!touchModeEnabled) requestPointerLockSafe();
+            } else if (btn === 2) {
+              placeSelectedBlock();
+            }
+          }
+        });
+
+        // Controlli Touch: Joystick Virtuale (Sinistra)
+        const maxJoyRadius = 42;
+        function updateJoystickFromTouch(t) {
+          const rect = dom.joystickZone.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = t.clientX - cx;
+          let dy = t.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxJoyRadius) {
+            dx = (dx / dist) * maxJoyRadius;
+            dy = (dy / dist) * maxJoyRadius;
+          }
+          dom.joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+          touchInput.moveX = dx / maxJoyRadius;
+          touchInput.moveY = -dy / maxJoyRadius;
+        }
+
+        dom.joystickZone.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          SoundFX.init();
+          if (touchInput.joystickId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.joystickId = t.identifier;
+          updateJoystickFromTouch(t);
+        }, { passive: false });
+
+        dom.joystickZone.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.joystickId) {
+              updateJoystickFromTouch(e.changedTouches[i]);
+            }
+          }
+        }, { passive: false });
+
+        function resetJoystick(e) {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.joystickId) {
+              touchInput.joystickId = null;
+              touchInput.moveX = 0;
+              touchInput.moveY = 0;
+              dom.joystickKnob.style.transform = 'translate(-50%, -50%)';
+            }
+          }
+        }
+        dom.joystickZone.addEventListener('touchend', resetJoystick);
+        dom.joystickZone.addEventListener('touchcancel', resetJoystick);
+
+        // Controlli Touch: Trascina sullo schermo per guardare attorno
+        dom.canvas.addEventListener('touchstart', (e) => {
+          if (!isPlaying || isPaused) return;
+          SoundFX.init();
+          if (touchInput.lookId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.lookId = t.identifier;
+          touchInput.lastLookX = t.clientX;
+          touchInput.lastLookY = t.clientY;
+        }, { passive: true });
+
+        dom.canvas.addEventListener('touchmove', (e) => {
+          if (!isPlaying || isPaused) return;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === touchInput.lookId) {
+              const dx = t.clientX - touchInput.lastLookX;
+              const dy = t.clientY - touchInput.lastLookY;
+              touchInput.lastLookX = t.clientX;
+              touchInput.lastLookY = t.clientY;
+              player.yaw -= dx * 0.0055;
+              player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * 0.0055));
+            }
+          }
+        }, { passive: true });
+
+        function endTouchLook(e) {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.lookId) {
+              touchInput.lookId = null;
+            }
+          }
+        }
+        dom.canvas.addEventListener('touchend', endTouchLook);
+        dom.canvas.addEventListener('touchcancel', endTouchLook);
+
+        // Pulsanti Azione Touch
+        dom.touchMine.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isPlaying && !isPaused) mineTargetBlock();
+        });
+        dom.touchPlace.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isPlaying && !isPaused) placeSelectedBlock();
+        });
+
+        dom.touchJump.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          touchInput.jumpHeld = true;
+        }, { passive: false });
+        dom.touchJump.addEventListener('touchend', () => { touchInput.jumpHeld = false; });
+        dom.touchJump.addEventListener('touchcancel', () => { touchInput.jumpHeld = false; });
+        dom.touchJump.addEventListener('mousedown', () => { touchInput.jumpHeld = true; });
+        dom.touchJump.addEventListener('mouseup', () => { touchInput.jumpHeld = false; });
+
+        dom.touchDown.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (player.flying) touchInput.downHeld = true;
+          else toggleFlyMode();
+        }, { passive: false });
+        dom.touchDown.addEventListener('touchend', () => { touchInput.downHeld = false; });
+        dom.touchDown.addEventListener('touchcancel', () => { touchInput.downHeld = false; });
+        dom.touchDown.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!player.flying) toggleFlyMode();
+        });
+
+        // Ridimensionamento finestra responsivo
+        window.addEventListener('resize', () => {
+          if (!camera || !renderer) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 15. LOOP PRINCIPALE DI ANIMAZIONE (60 FPS)
+      // -------------------------------------------------------------------
+      let lastFrameTime = 0;
+      let hudUpdateAccum = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+        lastFrameTime = now;
+
+        updateSkyAndClouds(dt);
+        updateParticles(dt);
+        updateAmbientFireflies(dt);
+        updateMobs(dt, now * 0.001);
+
+        if (isPlaying && !isPaused) {
+          updatePlayer(dt);
+
+          // Controlla prima se stai puntando un animaletto da coccolare!
+          targetedMob = raycastMob(5.5);
+          if (targetedMob) {
+            selectionBox.visible = false;
+            dom.crosshair.classList.add('pet-mode');
+            dom.petPrompt.textContent = `🐾 Coccola ${targetedMob.label}!`;
+            dom.petPrompt.classList.add('visible');
+            if (dom.touchMineIco) dom.touchMineIco.textContent = '🐾';
+            if (dom.touchMineLbl) dom.touchMineLbl.textContent = 'Coccola';
+          } else {
+            dom.crosshair.classList.remove('pet-mode');
+            dom.petPrompt.classList.remove('visible');
+            if (dom.touchMineIco) dom.touchMineIco.textContent = '⛏️';
+            if (dom.touchMineLbl) dom.touchMineLbl.textContent = 'Scava';
+
+            currentTarget = raycastVoxel(6.2);
+            if (currentTarget) {
+              selectionBox.visible = true;
+              selectionBox.position.set(currentTarget.x + 0.5, currentTarget.y + 0.5, currentTarget.z + 0.5);
+            } else {
+              selectionBox.visible = false;
+            }
+          }
+
+          hudUpdateAccum += dt;
+          if (hudUpdateAccum > 0.12) {
+            hudUpdateAccum = 0;
+            dom.hudCoords.textContent = `🧭 ${Math.floor(player.x)}, ${Math.floor(player.y)}, ${Math.floor(player.z)}`;
+          }
+        } else if (!isPlaying) {
+          // Telecamera panoramica orbitante sullo sfondo del menu
+          const t = now * 0.00018;
+          const cx = WORLD_X / 2;
+          const cz = WORLD_Z / 2;
+          camera.position.set(cx + Math.cos(t) * 20, 18.5, cz + Math.sin(t) * 20);
+          camera.lookAt(cx, 8, cz);
+          selectionBox.visible = false;
+          dom.petPrompt.classList.remove('visible');
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // -------------------------------------------------------------------
+      // 16. INIZIALIZZAZIONE SICURA ALL'AVVIO (WINDOW.ONLOAD)
+      // -------------------------------------------------------------------
+      function initGame() {
+        if (initialized) return;
+        initialized = true;
+
+        try {
+          // Raccogli riferimenti DOM
+          dom.canvas = document.getElementById('game-canvas');
+          dom.underwaterTint = document.getElementById('underwater-tint');
+          dom.crosshair = document.getElementById('crosshair');
+          dom.petPrompt = document.getElementById('pet-prompt');
+          dom.hudTop = document.getElementById('hud-top');
+          dom.hudCuddles = document.getElementById('hud-cuddles');
+          dom.hudCoords = document.getElementById('hud-coords');
+          dom.hudMode = document.getElementById('hud-mode');
+          dom.timeBadge = document.getElementById('hud-time-badge');
+          dom.btnFly = document.getElementById('btn-fly');
+          dom.btnCycleTime = document.getElementById('btn-cycle-time');
+          dom.btnToggleTouch = document.getElementById('btn-toggle-touch');
+          dom.btnSound = document.getElementById('btn-sound');
+          dom.btnPause = document.getElementById('btn-pause');
+          dom.desktopHint = document.getElementById('desktop-hint');
+          dom.hotbarWrap = document.getElementById('hotbar-wrap');
+          dom.hotbar = document.getElementById('hotbar');
+          dom.blockNameLabel = document.getElementById('block-name-label');
+          dom.touchControls = document.getElementById('touch-controls');
+          dom.joystickZone = document.getElementById('joystick-zone');
+          dom.joystickKnob = document.getElementById('joystick-knob');
+          dom.touchMine = document.getElementById('touch-mine');
+          dom.touchMineIco = document.getElementById('touch-mine-ico');
+          dom.touchMineLbl = document.getElementById('touch-mine-lbl');
+          dom.touchPlace = document.getElementById('touch-place');
+          dom.touchJump = document.getElementById('touch-jump');
+          dom.touchDown = document.getElementById('touch-down');
+          dom.touchDownLbl = document.getElementById('touch-down-lbl');
+          dom.startScreen = document.getElementById('start-screen');
+          dom.pauseScreen = document.getElementById('pause-screen');
+          dom.pauseStats = document.getElementById('pause-stats');
+          dom.splashMsg = document.getElementById('splash-msg');
+          dom.btnStartNew = document.getElementById('btn-start-new');
+          dom.btnContinueSaved = document.getElementById('btn-continue-saved');
+          dom.btnResume = document.getElementById('btn-resume');
+          dom.btnSaveWorld = document.getElementById('btn-save-world');
+          dom.btnTeleportSpawn = document.getElementById('btn-teleport-spawn');
+          dom.btnBackTitle = document.getElementById('btn-back-title');
+          dom.confirmDialog = document.getElementById('confirm-dialog');
+          dom.confirmCancel = document.getElementById('confirm-cancel');
+          dom.confirmOk = document.getElementById('confirm-ok');
+          dom.toast = document.getElementById('toast');
+
+          if (typeof THREE === 'undefined') {
+            showToast('⚠️ Errore nel caricamento di Three.js: controlla la connessione.');
+            return;
+          }
+
+          // Frase splash casuale
+          dom.splashMsg.textContent = SPLASH_MESSAGES[Math.floor(Math.random() * SPLASH_MESSAGES.length)];
+
+          // Rilevamento automatico touch per smartphone/tablet
+          touchModeEnabled = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
+          dom.btnToggleTouch.classList.toggle('active-mode', touchModeEnabled);
+          dom.btnToggleTouch.setAttribute('aria-pressed', touchModeEnabled ? 'true' : 'false');
+
+          // Crea texture, scena 3D, hotbar e mondo panoramico di sfondo
+          createProceduralAtlas();
+          initThreeScene();
+          buildHotbarUI();
+          updateHandBlockVisual();
+          setupEventListeners();
+          updateSavedButtonVisibility();
+          generateWorld('hills', 2026);
+
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('Errore avvio EneaCraft:', err);
+        }
+      }
+
+      window.onload = initGame;
+      if (document.readyState === 'complete') {
+        initGame();
+      }
+    })();
+  </script>
+</body>
+</html>
