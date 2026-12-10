@@ -1,0 +1,105 @@
+name: Finalize EneaCraft PWA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/finalize-pwa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  wire-pwa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate PNG icons from SVG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 180 -h 180 icons/icon.svg -o icons/apple-touch-icon.png
+          rsvg-convert -w 192 -h 192 icons/icon.svg -o icons/icon-192.png
+          rsvg-convert -w 512 -h 512 icons/icon.svg -o icons/icon-512.png
+
+      - name: Wire PWA tags into index.html, manifest.webmanifest, and sw.js
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          # 1. Patch index.html safely on full untruncated file
+          idx = Path('index.html')
+          html = idx.read_text(encoding='utf-8')
+          old_vp = 'content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"'
+          new_vp = 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"'
+          html = html.replace(old_vp, new_vp, 1)
+
+          anchor = '<meta name="theme-color" content="#38bdf8">'
+          pwa_block = """<meta name="theme-color" content="#38bdf8">
+            <link rel="manifest" href="./manifest.webmanifest">
+            <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+            <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+            <link rel="stylesheet" href="./pwa-a11y.css">
+            <meta name="mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-capable" content="yes">
+            <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+            <meta name="apple-mobile-web-app-title" content="EneaCraft">
+            <script src="./pwa-install.js" defer></script>"""
+          pwa_block = '\n'.join(
+              line if i == 0 else '  ' + line.lstrip()
+              for i, line in enumerate(pwa_block.splitlines())
+          )
+          if 'rel="manifest"' not in html and anchor in html:
+              html = html.replace(anchor, pwa_block, 1)
+          idx.write_text(html, encoding='utf-8')
+
+          # 2. Update manifest.webmanifest with PNG + SVG icons
+          mf_path = Path('manifest.webmanifest')
+          mf = json.loads(mf_path.read_text(encoding='utf-8'))
+          mf['icons'] = [
+              {
+                  'src': './icons/icon-192.png',
+                  'sizes': '192x192',
+                  'type': 'image/png',
+                  'purpose': 'any maskable'
+              },
+              {
+                  'src': './icons/icon-512.png',
+                  'sizes': '512x512',
+                  'type': 'image/png',
+                  'purpose': 'any maskable'
+              },
+              {
+                  'src': './icons/icon.svg',
+                  'sizes': 'any',
+                  'type': 'image/svg+xml',
+                  'purpose': 'any maskable'
+              }
+          ]
+          mf_path.write_text(json.dumps(mf, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+          # 3. Update sw.js cache version and precache PNG icons
+          sw_path = Path('sw.js')
+          sw = sw_path.read_text(encoding='utf-8')
+          sw = sw.replace("const CACHE_NAME = 'eneacraft-v2';", "const CACHE_NAME = 'eneacraft-v3';")
+          if "'./icons/icon-192.png'" not in sw:
+              sw = sw.replace(
+                  "  './icons/icon.svg'\n];",
+                  "  './icons/icon.svg',\n  './icons/icon-192.png',\n  './icons/icon-512.png'\n];"
+              )
+          sw_path.write_text(sw, encoding='utf-8')
+          PY
+
+      - name: Commit and push finalized PWA assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/apple-touch-icon.png icons/icon-192.png icons/icon-512.png index.html manifest.webmanifest sw.js
+          if ! git diff --cached --quiet; then
+            git commit -m "Finalize EneaCraft PWA: PNG icons, index.html head tags, and manifest/SW updates"
+            git push
+          fi
