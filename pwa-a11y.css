@@ -1,0 +1,29 @@
+/* EneaCraft: Accessibility & PWA standalone enhancements */
+
+.hud-btn:focus-visible,
+.mc-btn:focus-visible,
+.world-option:focus-visible,
+.hotbar-slot:focus-visible,
+.touch-btn:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-text,
+  #crosshair .crosshair-pet {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (display-mode: standalone) {
+  #hud-top {
+    top: max(12px, env(safe-area-inset-top));
+  }
+}

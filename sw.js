@@ -1,9 +1,10 @@
-const CACHE_NAME = 'eneacraft-v1';
+const CACHE_NAME = 'eneacraft-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './pwa-install.js',
+  './pwa-a11y.css',
   './icons/icon.svg'
 ];
 
