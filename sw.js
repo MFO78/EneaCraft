@@ -1,11 +1,13 @@
-const CACHE_NAME = 'eneacraft-v2';
+const CACHE_NAME = 'eneacraft-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './pwa-install.js',
   './pwa-a11y.css',
-  './icons/icon.svg'
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
 const RUNTIME_HOSTS = new Set([
