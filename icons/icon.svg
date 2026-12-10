@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EneaCraft Icon">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#87d8ff"/>
+    </linearGradient>
+    <linearGradient id="grassTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#sky)"/>
+  <circle cx="388" cy="120" r="46" fill="#fde047" stroke="#fbbf24" stroke-width="8"/>
+  <g transform="translate(256, 272)">
+    <polygon points="0,-118 118,-56 0,6 -118,-56" fill="url(#grassTop)" stroke="#15803d" stroke-width="8" stroke-linejoin="round"/>
+    <polygon points="-118,-56 0,6 0,126 -118,64" fill="#b45309" stroke="#78350f" stroke-width="8" stroke-linejoin="round"/>
+    <polygon points="118,-56 0,6 0,126 118,64" fill="#92400e" stroke="#78350f" stroke-width="8" stroke-linejoin="round"/>
+    <polygon points="-118,-56 0,6 0,34 -40,14 -72,30 -118,-22" fill="#22c55e"/>
+    <polygon points="118,-56 0,6 0,34 48,10 82,26 118,-22" fill="#16a34a"/>
+    <circle cx="-46" cy="-58" r="9" fill="#fef08a"/>
+    <circle cx="36" cy="-42" r="8" fill="#fb7185"/>
+    <circle cx="4" cy="-76" r="7" fill="#ffffff"/>
+  </g>
+</svg>

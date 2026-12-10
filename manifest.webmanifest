@@ -1,0 +1,24 @@
+{
+  "id": "/EneaCraft/",
+  "name": "EneaCraft: Mondo Voxel 3D",
+  "short_name": "EneaCraft",
+  "description": "Un tenero e solare gioco sandbox 3D voxel in stile Minecraft per tutti, costruito in HTML5, WebGL e Three.js.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#38bdf8",
+  "background_color": "#87d8ff",
+  "categories": ["games", "kids", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
