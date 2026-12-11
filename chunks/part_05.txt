@@ -1,0 +1,371 @@
+              for (let dy = 1; dy <= 3; dy++) {
+                const isWall = (dx === 0 || dx === 4 || dz === 0 || dz === 4);
+                const isDoor = (dx === 2 && dz === 0 && dy <= 2);
+                const isWin = ((dx === 0 || dx === 4) && dz === 2 && dy === 2);
+                if (isWall && !isDoor) {
+                  setBlockRaw(sx + dx, 8 + dy, sz + dz, isWin ? BLOCK.GLASS : BLOCK.STONE);
+                }
+              }
+              // Merli da castello + tetto caldo
+              const isCorner = (dx === 0 || dx === 4) && (dz === 0 || dz === 4);
+              setBlockRaw(sx + dx, 12, sz + dz, isCorner ? BLOCK.STONE : BLOCK.PLANKS);
+              if (isCorner) setBlockRaw(sx + dx, 13, sz + dz, BLOCK.STAR_BLOCK);
+            }
+          }
+          placeTree(sx - 4, 8, sz + 2, false);
+          placeTree(sx + 8, 8, sz + 3, true);
+        }
+
+        rebuildAllChunks();
+        spawnPlayerSafe();
+        spawnCuteMobs();
+      }
+
+      // -------------------------------------------------------------------
+      // 6. MESHING DEI CHUNK CON FACE CULLING & AMBIENT OCCLUSION
+      // -------------------------------------------------------------------
+      const FACES = [
+        { // +X (Destra)
+          dir: [1, 0, 0],
+          corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]],
+          shade: 0.88,
+          faceType: 'side'
+        },
+        { // -X (Sinistra)
+          dir: [-1, 0, 0],
+          corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+          shade: 0.84,
+          faceType: 'side'
+        },
+        { // +Y (Alto)
+          dir: [0, 1, 0],
+          corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
+          shade: 1.0,
+          faceType: 'top'
+        },
+        { // -Y (Basso)
+          dir: [0, -1, 0],
+          corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+          shade: 0.65,
+          faceType: 'bottom'
+        },
+        { // +Z (Davanti)
+          dir: [0, 0, 1],
+          corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
+          shade: 0.94,
+          faceType: 'side'
+        },
+        { // -Z (Dietro)
+          dir: [0, 0, -1],
+          corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]],
+          shade: 0.82,
+          faceType: 'side'
+        }
+      ];
+
+      function isOpaqueAt(x, y, z) {
+        const id = getBlock(x, y, z);
+        if (id === BLOCK.AIR) return false;
+        return !BLOCK_INFO[id].transparent;
+      }
+
+      function computeVertexAO(bx, by, bz, dir, corner) {
+        // Semplice Ambient Occlusion sugli spigoli per dare profondità 3D ai cubi
+        const nx = bx + dir[0];
+        const ny = by + dir[1];
+        const nz = bz + dir[2];
+        const ox = corner[0] === 0 ? -1 : 1;
+        const oy = corner[1] === 0 ? -1 : 1;
+        const oz = corner[2] === 0 ? -1 : 1;
+
+        let occ = 0;
+        if (dir[0] !== 0) {
+          if (isOpaqueAt(nx, ny + oy, nz)) occ++;
+          if (isOpaqueAt(nx, ny, nz + oz)) occ++;
+          if (isOpaqueAt(nx, ny + oy, nz + oz)) occ++;
+        } else if (dir[1] !== 0) {
+          if (isOpaqueAt(nx + ox, ny, nz)) occ++;
+          if (isOpaqueAt(nx, ny, nz + oz)) occ++;
+          if (isOpaqueAt(nx + ox, ny, nz + oz)) occ++;
+        } else {
+          if (isOpaqueAt(nx + ox, ny, nz)) occ++;
+          if (isOpaqueAt(nx, ny + oy, nz)) occ++;
+          if (isOpaqueAt(nx + ox, ny + oy, nz)) occ++;
+        }
+        return 1.0 - occ * 0.1;
+      }
+
+      function buildChunkMesh(cx, cz) {
+        if (!chunkMeshes[cx]) chunkMeshes[cx] = [];
+        const existing = chunkMeshes[cx][cz];
+        if (existing) {
+          if (existing.opaque) {
+            scene.remove(existing.opaque);
+            existing.opaque.geometry.dispose();
+          }
+          if (existing.transparent) {
+            scene.remove(existing.transparent);
+            existing.transparent.geometry.dispose();
+          }
+        }
+
+        const op = { pos: [], norm: [], uv: [], col: [], idx: [] };
+        const tr = { pos: [], norm: [], uv: [], col: [], idx: [] };
+
+        const startX = cx * CHUNK_SIZE;
+        const startZ = cz * CHUNK_SIZE;
+        const endX = startX + CHUNK_SIZE;
+        const endZ = startZ + CHUNK_SIZE;
+        const eps = 0.002;
+
+        for (let y = 0; y < WORLD_Y; y++) {
+          for (let z = startZ; z < endZ; z++) {
+            for (let x = startX; x < endX; x++) {
+              const id = getBlock(x, y, z);
+              if (id === BLOCK.AIR) continue;
+              const info = BLOCK_INFO[id];
+              const target = info.transparent ? tr : op;
+
+              for (let f = 0; f < 6; f++) {
+                const face = FACES[f];
+                const nx = x + face.dir[0];
+                const ny = y + face.dir[1];
+                const nz = z + face.dir[2];
+                const neighborId = getBlock(nx, ny, nz);
+
+                if (info.transparent) {
+                  if (neighborId === id) continue;
+                  if (id === BLOCK.WATER && neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
+                } else {
+                  if (neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
+                }
+
+                const tileIdx = info[face.faceType];
+                const tx = tileIdx % 4;
+                const ty = Math.floor(tileIdx / 4);
+                const u0 = tx * 0.25 + eps;
+                const u1 = (tx + 1) * 0.25 - eps;
+                const v1 = 1 - ty * 0.25 - eps;
+                const v0 = 1 - (ty + 1) * 0.25 + eps;
+                const uvList = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+                const vBase = target.pos.length / 3;
+                const waterDrop = (id === BLOCK.WATER && face.faceType === 'top') ? -0.12 : 0;
+
+                for (let c = 0; c < 4; c++) {
+                  const corner = face.corners[c];
+                  const vy = y + corner[1] + (corner[1] === 1 ? waterDrop : 0);
+                  target.pos.push(x + corner[0], vy, z + corner[2]);
+                  target.norm.push(face.dir[0], face.dir[1], face.dir[2]);
+                  target.uv.push(uvList[c][0], uvList[c][1]);
+                  const ao = info.transparent ? 1.0 : computeVertexAO(x, y, z, face.dir, corner);
+                  const shadeVal = face.shade * ao;
+                  target.col.push(shadeVal, shadeVal, shadeVal);
+                }
+
+                target.idx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+              }
+            }
+          }
+        }
+
+        function createMeshFromBuffers(buf, mat) {
+          if (buf.pos.length === 0) return null;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+          geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+          geo.setIndex(buf.idx);
+          const mesh = new THREE.Mesh(geo, mat);
+          scene.add(mesh);
+          return mesh;
+        }
+
+        chunkMeshes[cx][cz] = {
+          opaque: createMeshFromBuffers(op, opaqueMaterial),
+          transparent: createMeshFromBuffers(tr, transparentMaterial)
+        };
+      }
+
+      function rebuildAllChunks() {
+        for (let cx = 0; cx < CHUNKS_X; cx++) {
+          for (let cz = 0; cz < CHUNKS_Z; cz++) {
+            buildChunkMesh(cx, cz);
+          }
+        }
+      }
+
+      function setBlockAndRebuild(x, y, z, id) {
+        if (!inBounds(x, y, z)) return;
+        setBlockRaw(x, y, z, id);
+        const cx = Math.floor(x / CHUNK_SIZE);
+        const cz = Math.floor(z / CHUNK_SIZE);
+        buildChunkMesh(cx, cz);
+        // Aggiorna anche i chunk confinanti se il blocco è sul bordo
+        const lx = x % CHUNK_SIZE;
+        const lz = z % CHUNK_SIZE;
+        if (lx === 0 && cx > 0) buildChunkMesh(cx - 1, cz);
+        if (lx === CHUNK_SIZE - 1 && cx < CHUNKS_X - 1) buildChunkMesh(cx + 1, cz);
+        if (lz === 0 && cz > 0) buildChunkMesh(cx, cz - 1);
+        if (lz === CHUNK_SIZE - 1 && cz < CHUNKS_Z - 1) buildChunkMesh(cx, cz + 1);
+      }
+
+      // -------------------------------------------------------------------
+      // 7. FISICA DEL GIOCATORE, COLLISIONI AABB & RAYCAST DDA
+      // -------------------------------------------------------------------
+      function findSurfaceY(wx, wz) {
+        const ix = Math.max(1, Math.min(WORLD_X - 2, Math.floor(wx)));
+        const iz = Math.max(1, Math.min(WORLD_Z - 2, Math.floor(wz)));
+        for (let y = WORLD_Y - 2; y >= 1; y--) {
+          const b = getBlock(ix, y, iz);
+          if (b !== BLOCK.AIR && b !== BLOCK.WATER) {
+            return y + 1;
+          }
+        }
+        return WATER_LEVEL + 2;
+      }
+
+      function spawnPlayerSafe() {
+        const sx = WORLD_X / 2 + 0.5;
+        const sz = WORLD_Z / 2 + 0.5;
+        let sy = findSurfaceY(sx, sz);
+        if (sy <= WATER_LEVEL) sy = WATER_LEVEL + 2;
+        player.x = sx;
+        player.y = sy + 0.2;
+        player.z = sz;
+        player.vx = 0;
+        player.vy = 0;
+        player.vz = 0;
+        player.yaw = 0;
+        player.pitch = -0.1;
+        player.flying = false;
+        syncFlyUI();
+      }
+
+      function collidesWithWorld(px, py, pz) {
+        const r = player.radius;
+        const minX = Math.floor(px - r);
+        const maxX = Math.floor(px + r);
+        const minY = Math.floor(py);
+        const maxY = Math.floor(py + player.height - 0.02);
+        const minZ = Math.floor(pz - r);
+        const maxZ = Math.floor(pz + r);
+
+        for (let x = minX; x <= maxX; x++) {
+          for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+              const id = getBlock(x, y, z);
+              if (id !== BLOCK.AIR && BLOCK_INFO[id].solid) {
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
+
+      function updatePlayer(dt) {
+        // Direzione di movimento da tastiera + joystick touch
+        let forward = 0;
+        let strafe = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) strafe -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) strafe += 1;
+
+        forward += touchInput.moveY;
+        strafe += touchInput.moveX;
+
+        const mag = Math.hypot(forward, strafe);
+        if (mag > 1) {
+          forward /= mag;
+          strafe /= mag;
+        }
+
+        const sinY = Math.sin(player.yaw);
+        const cosY = Math.cos(player.yaw);
+        // Camera guarda verso (-sinY, 0, -cosY)
+        const moveDirX = -sinY * forward + cosY * strafe;
+        const moveDirZ = -cosY * forward - sinY * strafe;
+
+        const feetBlock = getBlock(Math.floor(player.x), Math.floor(player.y + 0.2), Math.floor(player.z));
+        const headBlock = getBlock(Math.floor(player.x), Math.floor(player.y + player.eyeHeight), Math.floor(player.z));
+        player.inWater = (feetBlock === BLOCK.WATER || headBlock === BLOCK.WATER);
+        dom.underwaterTint.classList.toggle('active', headBlock === BLOCK.WATER);
+
+        const baseSpeed = player.flying ? 8.8 : (player.inWater ? 3.5 : 5.4);
+        player.vx = moveDirX * baseSpeed;
+        player.vz = moveDirZ * baseSpeed;
+
+        const jumpPressed = !!(keys['Space'] || touchInput.jumpHeld);
+        const downPressed = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] || touchInput.downHeld);
+
+        if (player.flying) {
+          player.vy = 0;
+          if (jumpPressed) player.vy = 6.8;
+          if (downPressed) player.vy = -6.8;
+        } else if (player.inWater) {
+          player.vy -= 8.0 * dt;
+          if (jumpPressed) player.vy = 4.2;
+          player.vy = Math.max(-3.5, Math.min(4.5, player.vy));
+        } else {
+          player.vy -= 21.0 * dt;
+          if (jumpPressed && player.onGround) {
+            player.vy = 8.1;
+            player.onGround = false;
+            SoundFX.jump();
+          }
+          player.vy = Math.max(-24, player.vy);
+        }
+
+        // Spostamento separato su X, Z, Y con collisioni fluide
+        const nextX = Math.max(0.6, Math.min(WORLD_X - 0.6, player.x + player.vx * dt));
+        if (!collidesWithWorld(nextX, player.y, player.z)) {
+          player.x = nextX;
+        }
+
+        const nextZ = Math.max(0.6, Math.min(WORLD_Z - 0.6, player.z + player.vz * dt));
+        if (!collidesWithWorld(player.x, player.y, nextZ)) {
+          player.z = nextZ;
+        }
+
+        const nextY = player.y + player.vy * dt;
+        player.onGround = false;
+        if (!collidesWithWorld(player.x, nextY, player.z)) {
+          player.y = nextY;
+        } else {
+          if (player.vy < 0) {
+            player.onGround = true;
+            player.y = Math.floor(player.y) + 0.001;
+          }
+          player.vy = 0;
+        }
+
+        // Limiti verticali di sicurezza
+        if (player.y < 1) {
+          player.y = 1.1;
+          player.vy = 0;
+          player.onGround = true;
+        } else if (player.y > WORLD_Y + 8) {
+          player.y = WORLD_Y + 8;
+        }
+
+        // Suono passi & leggero ondeggiamento della visuale
+        const horizSpeed = Math.hypot(player.vx, player.vz);
+        if (horizSpeed > 0.5 && (player.onGround || player.inWater) && !player.flying) {
+          player.bobPhase += dt * (player.inWater ? 5.5 : 9.5);
+          player.stepTimer += dt;
+          if (player.stepTimer > (player.inWater ? 0.52 : 0.38)) {
+            player.stepTimer = 0;
+            SoundFX.step(player.inWater);
+          }
+        } else {
+          player.bobPhase *= 0.9;
+        }
+
+        const bobY = Math.sin(player.bobPhase) * 0.045;
+        camera.position.set(player.x, player.y + player.eyeHeight + bobY, player.z);
+        camera.rotation.y = player.yaw;
+        camera.rotation.x = player.pitch;
+

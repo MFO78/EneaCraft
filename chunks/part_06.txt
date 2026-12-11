@@ -1,0 +1,342 @@
+        // Animazione mano/blocco in prima persona
+        if (player.swingAnim > 0) {
+          player.swingAnim = Math.max(0, player.swingAnim - dt * 5.5);
+        }
+        const swingOffset = Math.sin(player.swingAnim * Math.PI) * 0.14;
+        handGroup.position.set(0.36 - swingOffset * 0.4, -0.3 + Math.cos(player.bobPhase) * 0.015 - swingOffset * 0.6, -0.58 - swingOffset);
+        handGroup.rotation.set(0.25 + swingOffset * 2.2, 0.55 - swingOffset, 0.08);
+      }
+
+      // Raycast Voxel DDA accurato
+      function raycastVoxel(maxDist) {
+        const ox = player.x;
+        const oy = player.y + player.eyeHeight;
+        const oz = player.z;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+
+        let x = Math.floor(ox);
+        let y = Math.floor(oy);
+        let z = Math.floor(oz);
+
+        const stepX = dir.x > 0 ? 1 : -1;
+        const stepY = dir.y > 0 ? 1 : -1;
+        const stepZ = dir.z > 0 ? 1 : -1;
+
+        const tDeltaX = dir.x !== 0 ? Math.abs(1 / dir.x) : 1e9;
+        const tDeltaY = dir.y !== 0 ? Math.abs(1 / dir.y) : 1e9;
+        const tDeltaZ = dir.z !== 0 ? Math.abs(1 / dir.z) : 1e9;
+
+        let tMaxX = dir.x !== 0 ? ((dir.x > 0 ? (x + 1 - ox) : (ox - x)) * tDeltaX) : 1e9;
+        let tMaxY = dir.y !== 0 ? ((dir.y > 0 ? (y + 1 - oy) : (oy - y)) * tDeltaY) : 1e9;
+        let tMaxZ = dir.z !== 0 ? ((dir.z > 0 ? (z + 1 - oz) : (oz - z)) * tDeltaZ) : 1e9;
+
+        let nx = 0, ny = 0, nz = 0;
+        let dist = 0;
+
+        while (dist <= maxDist) {
+          const id = getBlock(x, y, z);
+          if (id !== BLOCK.AIR && id !== BLOCK.WATER) {
+            return { x, y, z, nx, ny, nz, blockId: id };
+          }
+          if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+            x += stepX;
+            dist = tMaxX;
+            tMaxX += tDeltaX;
+            nx = -stepX; ny = 0; nz = 0;
+          } else if (tMaxY < tMaxZ) {
+            y += stepY;
+            dist = tMaxY;
+            tMaxY += tDeltaY;
+            nx = 0; ny = -stepY; nz = 0;
+          } else {
+            z += stepZ;
+            dist = tMaxZ;
+            tMaxZ += tDeltaZ;
+            nx = 0; ny = 0; nz = -stepZ;
+          }
+        }
+        return null;
+      }
+
+      // -------------------------------------------------------------------
+      // 8. PARTICELLE BLOCCHI, STELLINE COCCOLE & ANIMALETTI PUCCIOSI
+      // -------------------------------------------------------------------
+      const particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+
+      function spawnBreakParticles(bx, by, bz, colorHex) {
+        const mat = new THREE.MeshLambertMaterial({ color: colorHex });
+        for (let i = 0; i < 10; i++) {
+          const mesh = new THREE.Mesh(particleGeo, mat);
+          mesh.position.set(
+            bx + 0.2 + Math.random() * 0.6,
+            by + 0.2 + Math.random() * 0.6,
+            bz + 0.2 + Math.random() * 0.6
+          );
+          scene.add(mesh);
+          particles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 4.2,
+            vy: 2.2 + Math.random() * 3.2,
+            vz: (Math.random() - 0.5) * 4.2,
+            rotSpeed: (Math.random() - 0.5) * 8,
+            life: 0.45 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function createSparkleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 32;
+        c.height = 32;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 32, 32);
+        // Stellina dorata allegra e morbida!
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 13 : 6;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          const px = 16 + Math.cos(a) * r;
+          const py = 16 + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(13, 13, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        return new THREE.CanvasTexture(c);
+      }
+
+      function spawnCuddleBurst(x, y, z) {
+        if (!sparkleTexture) sparkleTexture = createSparkleTexture();
+        for (let i = 0; i < 8; i++) {
+          const mat = new THREE.SpriteMaterial({ map: sparkleTexture, transparent: true, opacity: 1 });
+          const sprite = new THREE.Sprite(mat);
+          sprite.position.set(
+            x + (Math.random() - 0.5) * 0.7,
+            y + 0.45 + Math.random() * 0.4,
+            z + (Math.random() - 0.5) * 0.7
+          );
+          sprite.scale.set(0.34, 0.34, 1);
+          scene.add(sprite);
+          cuddleParticles.push({
+            sprite,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: 1.4 + Math.random() * 0.9,
+            vz: (Math.random() - 0.5) * 1.1,
+            life: 0.95 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += p.rotSpeed * dt;
+          p.mesh.rotation.y += p.rotSpeed * dt;
+          const s = Math.max(0.01, p.life * 1.5);
+          p.mesh.scale.set(s, s, s);
+        }
+
+        for (let i = cuddleParticles.length - 1; i >= 0; i--) {
+          const h = cuddleParticles[i];
+          h.life -= dt;
+          if (h.life <= 0) {
+            scene.remove(h.sprite);
+            h.sprite.material.dispose();
+            cuddleParticles.splice(i, 1);
+            continue;
+          }
+          h.sprite.position.x += h.vx * dt;
+          h.sprite.position.y += h.vy * dt;
+          h.sprite.position.z += h.vz * dt;
+          h.sprite.material.opacity = Math.min(1, h.life * 1.6);
+          const sc = 0.28 + (1.1 - h.life) * 0.2;
+          h.sprite.scale.set(sc, sc, 1);
+        }
+      }
+
+      // Occhioni teneri lucidi con guanciotte morbide per tutti gli animaletti
+      function addCuteEyes(parent, headZ, eyeY, eyeSpread, headScale) {
+        const s = headScale || 1;
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+        const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const blushMat = new THREE.MeshBasicMaterial({ color: 0xfca5a5 });
+
+        [-1, 1].forEach((side) => {
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.095 * s, 0.03), eyeMat);
+          eye.position.set(side * eyeSpread, eyeY, headZ + 0.006);
+          parent.add(eye);
+
+          const shine = new THREE.Mesh(new THREE.BoxGeometry(0.032 * s, 0.032 * s, 0.032), shineMat);
+          shine.position.set(side * eyeSpread + 0.018 * s, eyeY + 0.025 * s, headZ + 0.012);
+          parent.add(shine);
+
+          const blush = new THREE.Mesh(new THREE.BoxGeometry(0.075 * s, 0.038 * s, 0.025), blushMat);
+          blush.position.set(side * (eyeSpread + 0.055 * s), eyeY - 0.06 * s, headZ + 0.004);
+          parent.add(blush);
+        });
+      }
+
+      function createCuteMob(species, x, y, z) {
+        const group = new THREE.Group();
+        const legs = [];
+        let tailMesh = null;
+        let label = 'Cagnolino Cucciolo 🐶';
+        let cuteMsg = '🐶 Bau bau! Il Cagnolino scodinzola felice! ⭐';
+        let radius = 0.62;
+        let height = 0.88;
+
+        if (species === 'puppy') {
+          const furMat = new THREE.MeshLambertMaterial({ color: 0xf2b866 });
+          const earMat = new THREE.MeshLambertMaterial({ color: 0xb97a3d });
+          const bellyMat = new THREE.MeshLambertMaterial({ color: 0xfff3d6 });
+          const collarMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+          const noseMat = new THREE.MeshBasicMaterial({ color: 0x261d18 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 0.72), furMat);
+          body.position.set(0, 0.42, 0);
+          group.add(body);
+
+          const collar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.14), collarMat);
+          collar.position.set(0, 0.52, 0.34);
+          group.add(collar);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.68, 0.4);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.4), furMat);
+          headGroup.add(head);
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), bellyMat);
+          snout.position.set(0, -0.07, 0.22);
+          headGroup.add(snout);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.06), noseMat);
+          nose.position.set(0, -0.03, 0.28);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.2, 0.04, 0.11, 0.95);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.12), earMat);
+            ear.position.set(s * 0.23, 0.04, 0);
+            ear.rotation.z = s * -0.22;
+            headGroup.add(ear);
+          });
+          group.add(headGroup);
+
+          tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.11), earMat);
+          tailMesh.position.set(0, 0.56, -0.4);
+          tailMesh.rotation.x = -0.5;
+          group.add(tailMesh);
+
+          [[-0.15, -0.22], [0.15, -0.22], [-0.15, 0.22], [0.15, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), furMat);
+            leg.position.set(lx, 0.12, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+        } else if (species === 'panda') {
+          label = 'Cucciolo di Panda 🐼';
+          cuteMsg = '🐼 Il Cucciolo di Panda fa un saltino di gioia! 🎋';
+          const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+          const darkMat = new THREE.MeshLambertMaterial({ color: 0x27272a });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.52, 0.78), whiteMat);
+          body.position.set(0, 0.48, 0);
+          group.add(body);
+
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.53, 0.22), darkMat);
+          band.position.set(0, 0.48, 0.18);
+          group.add(band);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.72, 0.44);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.44), whiteMat);
+          headGroup.add(head);
+
+          // Macchie scure intorno agli occhi del panda!
+          [-1, 1].forEach((s) => {
+            const patch = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.025), darkMat);
+            patch.position.set(s * 0.12, 0.03, 0.22);
+            headGroup.add(patch);
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.1), darkMat);
+            ear.position.set(s * 0.21, 0.24, 0);
+            headGroup.add(ear);
+          });
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.06), darkMat);
+          nose.position.set(0, -0.06, 0.23);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.23, 0.04, 0.12, 0.9);
+          group.add(headGroup);
+
+          [[-0.2, -0.24], [0.2, -0.24], [-0.2, 0.22], [0.2, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.18), darkMat);
+            leg.position.set(lx, 0.13, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.68;
+          height = 0.96;
+        } else if (species === 'fox') {
+          label = 'Volpina Curiosa 🦊';
+          cuteMsg = '🦊 Yip yip! La Volpina adora giocare con te! ✨';
+          const orangeMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+          const creamMat = new THREE.MeshLambertMaterial({ color: 0xfff7ed });
+          const pawMat = new THREE.MeshLambertMaterial({ color: 0x431407 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.7), orangeMat);
+          body.position.set(0, 0.38, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.56, 0.42);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.38), orangeMat);
+          headGroup.add(head);
+          const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.18), creamMat);
+          muzzle.position.set(0, -0.08, 0.24);
+          headGroup.add(muzzle);
+          const nose = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.05), pawMat);
+          nose.position.set(0, -0.05, 0.34);
+          headGroup.add(nose);
+          addCuteEyes(headGroup, 0.19, 0.03, 0.1, 0.9);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.08), orangeMat);
+            ear.position.set(s * 0.14, 0.23, -0.02);
+            headGroup.add(ear);
+          });
+          group.add(headGroup);
+
+          // Coda folta con punta bianca!
+          tailMesh = new THREE.Group();
+          tailMesh.position.set(0, 0.4, -0.38);
+          const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.38), orangeMat);
+          tBase.position.set(0, 0, -0.15);
+          const tTip = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.16), creamMat);
+          tTip.position.set(0, 0, -0.38);
+          tailMesh.add(tBase, tTip);
+          group.add(tailMesh);
+
+          [[-0.14, -0.22], [0.14, -0.22], [-0.14, 0.22], [0.14, 0.22]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.12), pawMat);
+            leg.position.set(lx, 0.11, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.58;
+          height = 0.8;
+        } else if (species === 'sheep') {

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>EneaCraft 🌿 — Mondo Voxel Tenero &amp; Avventuroso</title>
+  <meta name="description" content="EneaCraft: un tenero e solare gioco sandbox 3D voxel in stile Minecraft per tutti, costruito in HTML5, WebGL e Three.js.">
+  <meta name="theme-color" content="#38bdf8">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./pwa-a11y.css">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EneaCraft">
+  <script src="./pwa-install.js" defer></script>
+  <!-- Three.js r128 per il rendering 3D WebGL -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Font arrotondati, chiari e giocosi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    /* =====================================================================
+       ENEACRAFT — STILI GLOBALI (PALETTE SOLARE, NATURALE & PER TUTTI)
+       ===================================================================== */
+    :root {
+      --sky-main: #38bdf8;
+      --sky-dark: #0284c7;
+      --leaf-main: #34d399;
+      --leaf-dark: #059669;
+      --sun-main: #fbbf24;
+      --sun-dark: #d97706;
+      --coral-main: #fb7185;
+      --coral-dark: #e11d48;
+      --cream-bg: rgba(255, 253, 245, 0.94);
+      --panel-bg: rgba(255, 254, 249, 0.9);
+      --ink-main: #263547;
+      --ink-soft: #52657a;
+      --border-soft: rgba(56, 189, 248, 0.55);
+      --font-title: 'Fredoka', 'Nunito', system-ui, sans-serif;
+      --font-ui: 'Nunito', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87d8ff;
+      font-family: var(--font-ui);
+      color: var(--ink-main);
+      touch-action: none;
+    }
+
+    /* Contenitore WebGL a pieno schermo */
+    #game-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* Tintura subacquea azzurro laguna */
+    #underwater-tint {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.22), rgba(2, 132, 199, 0.55));
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 5;
+    }
+    #underwater-tint.active {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       MIRINO CENTRALE (Diventa una stellina/cuore sugli animaletti!)
+       ===================================================================== */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.16s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #crosshair.visible {
+      opacity: 0.96;
+    }
+    #crosshair::before,
+    #crosshair::after {
+      content: "";
+      position: absolute;
+      background: #ffffff;
+      border-radius: 999px;
+      box-shadow: 0 0 4px rgba(15, 23, 42, 0.7);
+      transition: opacity 0.15s ease;
+    }
+    #crosshair::before {
+      top: 50%;
+      left: 3px;
+      right: 3px;
+      height: 3px;
+      transform: translateY(-50%);
+    }
+    #crosshair::after {
+      left: 50%;
+      top: 3px;
+      bottom: 3px;
+      width: 3px;
+      transform: translateX(-50%);
+    }
+    #crosshair.pet-mode {
+      transform: translate(-50%, -50%) scale(1.28);
+    }
+    #crosshair.pet-mode::before,
+    #crosshair.pet-mode::after {
+      opacity: 0;
+    }
+    #crosshair .crosshair-pet {
+      display: none;
+      font-size: 21px;
+      filter: drop-shadow(0 2px 5px rgba(217, 119, 6, 0.7));
+      animation: gentleBounce 0.75s ease-in-out infinite;
+    }
+    #crosshair.pet-mode .crosshair-pet {
+      display: block;
+    }
+
+    @keyframes gentleBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.22); }
+    }
+
+    /* Fumetto coccole sopra al mirino */
+    #pet-prompt {
+      position: fixed;
+      top: calc(50% - 46px);
+      left: 50%;
+      transform: translateX(-50%) scale(0.95);
+      background: #fffbeb;
+      color: #92400e;
+      border: 2.5px solid #f59e0b;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.28);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      white-space: nowrap;
+    }
+    #pet-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* =====================================================================
+       HUD SUPERIORE (Coccole, Coordinate, Modalità, Ora, Pulsanti)
+       ===================================================================== */
+    #hud-top {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    #hud-top.hidden {
+      display: none;
+    }
+
+    .hud-chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-badge {
+      background: var(--panel-bg);
+      color: var(--ink-main);
+      border: 2px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: var(--font-title);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(15, 50, 90, 0.16);
+    }
+    .hud-badge.cuddles-badge {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+
+    .hud-btn {
+      appearance: none;
+      background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+      color: var(--ink-main);
+      border: 2px solid #7dd3fc;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-family: var(--font-title);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 0 #38bdf8, 0 6px 14px rgba(14, 116, 144, 0.2);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .hud-btn:hover {
+      filter: brightness(1.04);
+    }
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #38bdf8;
+    }
+    .hud-btn.active-mode {
+      background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%);
+      border-color: #10b981;
+      color: #064e3b;
+      box-shadow: 0 4px 0 #059669, 0 6px 14px rgba(16, 185, 129, 0.28);
+    }
+
+    /* =====================================================================
+       HOTBAR BLOCCHI IN BASSO (Legno morbido & crema)
+       ===================================================================== */
+    #hotbar-wrap {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 16px);
+      pointer-events: none;
+    }
+    #hotbar-wrap.hidden {
+      display: none;
+    }
+
+    #block-name-label {
+      background: var(--cream-bg);
+      color: var(--ink-main);
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 4px 12px rgba(15, 50, 90, 0.18);
+    }
+
+    #hotbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 9px;
+      background: rgba(255, 253, 245, 0.92);
+      border: 3px solid #7dd3fc;
+      border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(15, 50, 90, 0.25);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+    #hotbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      min-width: 46px;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+      border: 2px solid #bae6fd;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .hotbar-slot canvas {
+      width: 32px;
+      height: 32px;
+      image-rendering: pixelated;
+      border-radius: 7px;
+      box-shadow: 0 2px 6px rgba(30, 50, 75, 0.26);
+    }
+    .hotbar-slot .slot-key {
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      font-family: var(--font-title);
+      font-size: 9px;
+      font-weight: 700;
+      color: #0369a1;
+      pointer-events: none;
+    }
+    .hotbar-slot.selected {
+      transform: translateY(-5px) scale(1.08);
+      border: 3px solid #f59e0b;
+      background: linear-gradient(180deg, #fef9c3 0%, #fde68a 100%);
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.42);
+      z-index: 2;
+    }
+
+    /* =====================================================================
+       CONTROLLI TOUCH ERGONOMICI (Mobile / Tablet)
+       ===================================================================== */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      display: none;
+    }
+    #touch-controls.visible {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: 96px;
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      border: 3px solid rgba(56, 189, 248, 0.8);
+      backdrop-filter: blur(5px);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 52px;
+      height: 52px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff, #bae6fd);
+      border: 3px solid #0284c7;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+      pointer-events: none;
+    }
+
+    #touch-actions {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: 96px;
+      display: grid;
+      grid-template-columns: repeat(2, 64px);
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      border: 3px solid #ffffff;
+      color: #ffffff;
+      font-family: var(--font-title);
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      box-shadow: 0 6px 14px rgba(15, 40, 75, 0.28);
+      touch-action: none;
+      cursor: pointer;
+    }
+    .touch-btn span.ico {
+      font-size: 20px;
+      line-height: 1;
+    }
+    .touch-btn:active {
+      transform: scale(0.92);
+    }
+    .touch-btn-mine {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+    }
+    .touch-btn-place {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    }
+    .touch-btn-jump {
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    }
+    .touch-btn-down {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #5c3a00;
+    }
+
+    /* =====================================================================
+       OVERLAY MENU PRINCIPALE & PAUSA (Stile Libro Illustrato Solare)
+       ===================================================================== */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 25%, rgba(186, 230, 253, 0.55), rgba(34, 197, 94, 0.35));
+      backdrop-filter: blur(8px);
+      transition: opacity 0.25s ease;
+    }
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .menu-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(255, 254, 249, 0.97) 0%, rgba(240, 249, 255, 0.97) 100%);
+      border: 4px solid #38bdf8;
+      border-radius: 30px;
+      padding: 26px 24px 22px;
+      box-shadow: 0 22px 52px rgba(15, 65, 110, 0.28), inset 0 2px 0 #ffffff;
+      text-align: center;
+      color: var(--ink-main);
+    }
+
+    .logo-wrap {
+      position: relative;

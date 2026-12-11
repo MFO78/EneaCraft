@@ -1,0 +1,382 @@
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: var(--font-title);
+      font-size: clamp(28px, 6.8vw, 44px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+      background: linear-gradient(180deg, #22c55e 0%, #0ea5e9 55%, #2563eb 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 0 #e0f2fe) drop-shadow(0 6px 10px rgba(14, 165, 233, 0.22));
+    }
+
+    .splash-text {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: #fef08a;
+      border: 2px solid #f59e0b;
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      color: #92400e;
+      transform: rotate(-2deg);
+      animation: splashPulse 1.7s ease-in-out infinite;
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.2);
+    }
+
+    @keyframes splashPulse {
+      0%, 100% { transform: rotate(-2deg) scale(1); }
+      50% { transform: rotate(-2deg) scale(1.06); }
+    }
+
+    .menu-subtitle {
+      margin: 6px 0 16px;
+      color: var(--ink-soft);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+
+    /* Selettore Bioma / Tipo di Mondo */
+    .world-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+    .world-option {
+      background: #ffffff;
+      border: 2.5px solid #bae6fd;
+      border-radius: 18px;
+      padding: 11px 6px;
+      color: var(--ink-main);
+      font-family: var(--font-title);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 0 #bae6fd;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .world-option .ico {
+      font-size: 24px;
+    }
+    .world-option.selected {
+      border-color: #10b981;
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      color: #065f46;
+      box-shadow: 0 4px 0 #10b981, 0 8px 16px rgba(16, 185, 129, 0.2);
+      transform: translateY(-2px);
+    }
+
+    /* Pulsanti morbidi e colorati */
+    .mc-btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-bottom: 16px;
+    }
+
+    .mc-btn {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 18px;
+      font-family: var(--font-title);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      transition: transform 0.08s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .mc-btn:hover {
+      filter: brightness(1.05);
+    }
+    .mc-btn:active {
+      transform: translateY(3px);
+    }
+
+    .mc-btn-primary {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      box-shadow: 0 5px 0 #15803d, 0 10px 20px rgba(22, 163, 74, 0.3);
+      text-shadow: 0 1px 2px rgba(5, 78, 35, 0.4);
+    }
+    .mc-btn-secondary {
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+      box-shadow: 0 5px 0 #1d4ed8;
+      text-shadow: 0 1px 2px rgba(20, 45, 120, 0.35);
+    }
+    .mc-btn-gold {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #78350f;
+      box-shadow: 0 5px 0 #b45309;
+    }
+    .mc-btn-danger {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+      box-shadow: 0 5px 0 #c2410c;
+    }
+
+    .controls-guide {
+      background: #ffffff;
+      border: 2px dashed #7dd3fc;
+      border-radius: 18px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 6px 14px;
+    }
+    .controls-guide kbd {
+      display: inline-block;
+      background: #f0f9ff;
+      border: 1.5px solid #7dd3fc;
+      border-bottom-width: 3px;
+      border-radius: 7px;
+      padding: 1px 6px;
+      font-family: var(--font-title);
+      font-size: 11px;
+      color: #0369a1;
+    }
+
+    /* =====================================================================
+       TOAST DI NOTIFICA & DIALOG NATIVO CONFERMA
+       ===================================================================== */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(255, 253, 245, 0.96);
+      border: 2.5px solid #38bdf8;
+      color: #0c4a6e;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: var(--font-title);
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 10px 24px rgba(14, 116, 144, 0.25);
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    dialog#confirm-dialog {
+      background: #fffdf7;
+      color: var(--ink-main);
+      border: 4px solid #38bdf8;
+      border-radius: 24px;
+      padding: 22px;
+      max-width: 380px;
+      width: calc(100% - 32px);
+      box-shadow: 0 24px 60px rgba(15, 65, 110, 0.35);
+      text-align: center;
+    }
+    dialog#confirm-dialog::backdrop {
+      background: rgba(15, 45, 75, 0.45);
+      backdrop-filter: blur(5px);
+    }
+    .dialog-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* Suggerimento rapido Desktop */
+    #desktop-hint {
+      position: fixed;
+      left: 12px;
+      bottom: 84px;
+      background: rgba(255, 253, 245, 0.88);
+      border: 2px solid #bae6fd;
+      border-radius: 16px;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-main);
+      z-index: 15;
+      pointer-events: none;
+      line-height: 1.5;
+      box-shadow: 0 6px 16px rgba(15, 50, 90, 0.16);
+    }
+    #desktop-hint.hidden {
+      display: none;
+    }
+
+    @media (max-width: 720px) {
+      #desktop-hint { display: none; }
+      .hotbar-slot { width: 42px; height: 42px; min-width: 42px; }
+      .hotbar-slot canvas { width: 28px; height: 28px; }
+      .hud-badge { font-size: 11px; padding: 5px 9px; }
+      .hud-btn { font-size: 11px; padding: 6px 10px; }
+      .world-selector { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Area principale WebGL del gioco -->
+  <main id="game-viewport" aria-label="Area di gioco 3D EneaCraft">
+    <canvas id="game-canvas" aria-label="Mondo voxel 3D EneaCraft"></canvas>
+    <div id="underwater-tint" aria-hidden="true"></div>
+    <div id="crosshair" aria-hidden="true"><span class="crosshair-pet">🐾</span></div>
+    <div id="pet-prompt" aria-live="polite">🐾 Clicca per fare una coccola!</div>
+  </main>
+
+  <!-- Barra HUD superiore -->
+  <header id="hud-top" class="hidden" aria-label="Informazioni di gioco e controlli rapidi">
+    <div class="hud-chip-group">
+      <div class="hud-badge cuddles-badge" id="hud-cuddles" title="Coccole date agli animaletti">🐾 0 Coccole</div>
+      <div class="hud-badge" id="hud-coords" title="Coordinate del giocatore">🧭 0, 0, 0</div>
+      <div class="hud-badge" id="hud-mode" title="Modalità movimento">🥾 Cammina</div>
+      <div class="hud-badge" id="hud-time-badge" title="Fase della giornata">☀️ Giorno</div>
+    </div>
+
+    <div class="hud-chip-group">
+      <button type="button" class="hud-btn" id="btn-fly" aria-pressed="false" title="Attiva o disattiva la modalità Volo (tasto V)">🪁 Vola</button>
+      <button type="button" class="hud-btn" id="btn-cycle-time" title="Cambia ora del giorno (tasto T)">🌈 Ora</button>
+      <button type="button" class="hud-btn" id="btn-toggle-touch" aria-pressed="false" title="Mostra o nascondi controlli touch">📱 Touch</button>
+      <button type="button" class="hud-btn" id="btn-sound" aria-pressed="true" title="Attiva o disattiva audio">🎵 Audio</button>
+      <button type="button" class="hud-btn" id="btn-pause" title="Apri il menu di pausa (tasto P o Esc)">⚙️ Menu</button>
+    </div>
+  </header>
+
+  <!-- Suggerimento rapido Desktop -->
+  <aside id="desktop-hint" class="hidden" aria-label="Scorciatoie tastiera">
+    <strong>WASD / Frecce</strong> Muovi · <strong>Spazio</strong> Salta · <strong>V</strong> Vola 🪁<br>
+    <strong>Click Sx</strong> Scava · <strong>Click Dx / E</strong> Piazza · <strong>Click sugli animaletti</strong> Coccole 🐾
+  </aside>
+
+  <!-- Hotbar selezione blocchi -->
+  <nav id="hotbar-wrap" class="hidden" aria-label="Selezione blocchi da costruzione">
+    <div id="block-name-label" aria-live="polite">Erba Fiorita 🌿</div>
+    <div id="hotbar" role="radiogroup" aria-label="Blocchi disponibili"></div>
+  </nav>
+
+  <!-- Controlli Touch ergonomici per Mobile / Tablet -->
+  <section id="touch-controls" aria-label="Controlli touch su schermo">
+    <div id="joystick-zone" aria-label="Joystick di movimento">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="touch-actions">
+      <button type="button" class="touch-btn touch-btn-mine" id="touch-mine" aria-label="Scava blocco o coccola animaletto">
+        <span class="ico" id="touch-mine-ico">⛏️</span><span id="touch-mine-lbl">Scava</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-place" id="touch-place" aria-label="Piazza blocco o coccola animaletto">
+        <span class="ico">🧱</span><span>Piazza</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-jump" id="touch-jump" aria-label="Salta o sali in volo">
+        <span class="ico">⬆️</span><span>Salta</span>
+      </button>
+      <button type="button" class="touch-btn touch-btn-down" id="touch-down" aria-label="Scendi in volo o attiva volo">
+        <span class="ico">🪁</span><span id="touch-down-lbl">Vola</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Schermata Iniziale (Titolo) -->
+  <section id="start-screen" class="overlay-screen" aria-labelledby="title-heading">
+    <div class="menu-card">
+      <div class="logo-wrap">
+        <h1 id="title-heading" class="game-title">🌿 ENEACRAFT ☀️</h1>
+        <div class="splash-text" id="splash-msg">Costruisci, esplora e coccola i cuccioli! 🐾</div>
+      </div>
+      <p class="menu-subtitle">
+        Un mondo 3D tenero e colorato per tutti! Costruisci castelli, case sull'albero o fortini e fai amicizia con cagnolini, panda, volpine, pecorelle, coniglietti e pulcini! 🐶🐼🦊🐑🐰🐥
+      </p>
+
+      <div class="world-selector" role="radiogroup" aria-label="Scegli il tipo di mondo">
+        <button type="button" class="world-option selected" data-biome="hills" aria-checked="true" role="radio">
+          <span class="ico">🌳</span>
+          <span>Valle Avventura</span>
+        </button>
+        <button type="button" class="world-option" data-biome="islands" aria-checked="false" role="radio">
+          <span class="ico">🏝️</span>
+          <span>Isole del Tesoro</span>
+        </button>
+        <button type="button" class="world-option" data-biome="flat" aria-checked="false" role="radio">
+          <span class="ico">🏰</span>
+          <span>Prato Creativo</span>
+        </button>
+      </div>
+
+      <div class="mc-btn-stack">
+        <button type="button" class="mc-btn mc-btn-gold hidden" id="btn-continue-saved">
+          💾 Continua il Tuo Mondo
+        </button>
+        <button type="button" class="mc-btn mc-btn-primary" id="btn-start-new">
+          🚀 Crea Mondo e Gioca!
+        </button>
+      </div>
+
+      <div class="controls-guide">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o Frecce: Muoviti</div>
+        <div><kbd>Mouse</kbd> o Trascina: Guarda attorno</div>
+        <div><kbd>Click</kbd> su un animaletto: Coccole 🐾</div>
+        <div><kbd>Click Dx</kbd> o <kbd>E</kbd>: Piazza blocchi</div>
+        <div><kbd>Spazio</kbd>: Salta · <kbd>V</kbd>: Vola 🪁</div>
+        <div><kbd>1</kbd>-<kbd>0</kbd> o Rotella: Cambia blocco</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schermata di Pausa -->
+  <section id="pause-screen" class="overlay-screen hidden" aria-labelledby="pause-heading">
+    <div class="menu-card">
+      <h2 id="pause-heading" class="game-title" style="font-size: 30px; margin-bottom: 10px;">⭐ PAUSA ⭐</h2>
+      <p class="menu-subtitle" id="pause-stats">Mondo attivo · EneaCraft</p>
+
+      <div class="mc-btn-stack">
+        <button type="button" class="mc-btn mc-btn-primary" id="btn-resume">
+          ▶️ Torna nel Mondo
+        </button>
+        <button type="button" class="mc-btn mc-btn-gold" id="btn-save-world">
+          💾 Salva il Mondo nel Browser
+        </button>
+        <button type="button" class="mc-btn mc-btn-secondary" id="btn-teleport-spawn">
+          🏡 Torna allo Spawn
+        </button>
+        <button type="button" class="mc-btn mc-btn-danger" id="btn-back-title">
+          🌈 Menu Principale / Nuovo Mondo
+        </button>
+      </div>
+
+      <div class="controls-guide">
+        <div><kbd>Click</kbd> Animaletti: Coccole 🐾 · <kbd>E</kbd>: Piazza</div>
+        <div><kbd>V</kbd>: Volo · <kbd>T</kbd>: Cambia Ora · <kbd>P</kbd>: Pausa</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dialogo nativo HTML5 per conferme (senza confirm/alert) -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h3 id="confirm-title" style="margin: 0 0 8px; font-family: var(--font-title); font-size: 20px; color: #0369a1;">🌈 Tornare al Menu?</h3>
+    <p id="confirm-body" style="margin: 0; font-size: 13px; color: #52657a; font-weight: 700; line-height: 1.5;">
+      Vuoi salvare il tuo mondo EneaCraft prima di tornare al menu principale?
+    </p>
+    <div class="dialog-actions">

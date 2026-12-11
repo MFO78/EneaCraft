@@ -1,0 +1,367 @@
+          label = 'Pecorella Nuvola 🐑';
+          cuteMsg = '🐑 Bèè! La Pecorella è morbidissima e felice! ☁️';
+          const woolPalette = [0xffffff, 0xe0f2fe, 0xfef3c7, 0xdcfce7];
+          const woolColor = woolPalette[Math.floor(Math.random() * woolPalette.length)];
+          const woolMat = new THREE.MeshLambertMaterial({ color: woolColor });
+          const skinMat = new THREE.MeshLambertMaterial({ color: 0xfed7aa });
+          const hoofMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.54, 0.84), woolMat);
+          body.position.set(0, 0.52, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.7, 0.44);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.38, 0.4), skinMat);
+          headGroup.add(head);
+          const floof = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 0.42), woolMat);
+          floof.position.set(0, 0.19, -0.02);
+          headGroup.add(floof);
+          addCuteEyes(headGroup, 0.2, 0.02, 0.1, 0.95);
+          group.add(headGroup);
+
+          [[-0.2, -0.24], [0.2, -0.24], [-0.2, 0.24], [0.2, 0.24]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.28, 0.15), hoofMat);
+            leg.position.set(lx, 0.14, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.65;
+          height = 0.95;
+        } else if (species === 'bunny') {
+          label = 'Coniglietto Saltellante 🐰';
+          cuteMsg = '🐰 Il Coniglietto fa un super saltino felice! ⭐';
+          const furColors = [0xffffff, 0xfde6c4, 0xe2e8f0];
+          const furMat = new THREE.MeshLambertMaterial({ color: furColors[Math.floor(Math.random() * furColors.length)] });
+          const innerEarMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.5), furMat);
+          body.position.set(0, 0.28, 0);
+          group.add(body);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.set(0, 0.5, 0.25);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.34), furMat);
+          headGroup.add(head);
+          addCuteEyes(headGroup, 0.17, 0.02, 0.085, 0.82);
+
+          [-1, 1].forEach((s) => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.08), furMat);
+            ear.position.set(s * 0.095, 0.28, -0.02);
+            ear.rotation.z = s * -0.14;
+            headGroup.add(ear);
+            const inner = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.085), innerEarMat);
+            inner.position.set(s * 0.095, 0.27, -0.01);
+            inner.rotation.z = s * -0.14;
+            headGroup.add(inner);
+          });
+          group.add(headGroup);
+
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), furMat);
+          tail.position.set(0, 0.26, -0.28);
+          group.add(tail);
+
+          [[-0.13, 0.12], [0.13, 0.12], [-0.13, -0.14], [0.13, -0.14]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.15), furMat);
+            leg.position.set(lx, 0.07, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.52;
+          height = 0.82;
+        } else {
+          // Pulcino Solare 🐥
+          label = 'Pulcino Solare 🐥';
+          cuteMsg = '🐥 Pio pio! Il Pulcino batte le alette contento! ☀️';
+          const yellowMat = new THREE.MeshLambertMaterial({ color: 0xfde047 });
+          const beakMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.4), yellowMat);
+          body.position.set(0, 0.32, 0);
+          group.add(body);
+          addCuteEyes(body, 0.2, 0.04, 0.095, 0.82);
+
+          const beak = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.1), beakMat);
+          beak.position.set(0, -0.02, 0.23);
+          body.add(beak);
+
+          [-1, 1].forEach((s) => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.24), yellowMat);
+            wing.position.set(s * 0.22, 0.3, 0);
+            group.add(wing);
+          });
+
+          [[-0.1, 0], [0.1, 0]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.1), beakMat);
+            leg.position.set(lx, 0.07, lz);
+            group.add(leg);
+            legs.push(leg);
+          });
+          radius = 0.46;
+          height = 0.62;
+        }
+
+        group.position.set(x, y, z);
+        scene.add(group);
+
+        return {
+          species,
+          label,
+          cuteMsg,
+          group,
+          legs,
+          tailMesh,
+          x,
+          y,
+          z,
+          yaw: Math.random() * Math.PI * 2,
+          speed: (species === 'bunny' || species === 'fox' || species === 'chick') ? 1.55 : 1.1,
+          walkTimer: 1 + Math.random() * 3,
+          idleTimer: Math.random() * 2,
+          moving: true,
+          hopPhase: Math.random() * Math.PI * 2,
+          happyBounce: 0,
+          radius,
+          height
+        };
+      }
+
+      function clearMobs() {
+        mobs.forEach((m) => scene.remove(m.group));
+        mobs = [];
+        targetedMob = null;
+      }
+
+      function spawnCuteMobs() {
+        clearMobs();
+        const speciesList = [
+          'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick',
+          'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick'
+        ];
+        const cx = WORLD_X / 2;
+        const cz = WORLD_Z / 2;
+
+        speciesList.forEach((sp, i) => {
+          let mx = cx + 4, mz = cz + 4, my = WATER_LEVEL + 2;
+          for (let tries = 0; tries < 25; tries++) {
+            const dist = i < 4 ? (3.5 + Math.random() * 5.0) : (5 + Math.random() * 16);
+            const ang = Math.random() * Math.PI * 2;
+            mx = Math.max(3, Math.min(WORLD_X - 4, cx + Math.cos(ang) * dist));
+            mz = Math.max(3, Math.min(WORLD_Z - 4, cz + Math.sin(ang) * dist));
+            my = findSurfaceY(mx, mz);
+            const below = getBlock(Math.floor(mx), my - 1, Math.floor(mz));
+            if (below !== BLOCK.WATER && below !== BLOCK.LEAVES && below !== BLOCK.BLOSSOM) break;
+          }
+          mobs.push(createCuteMob(sp, mx, my, mz));
+        });
+      }
+
+      function updateMobs(dt, timeSec) {
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+
+          if (m.happyBounce > 0) {
+            m.happyBounce = Math.max(0, m.happyBounce - dt * 2.4);
+          }
+
+          // Scodinzolio allegro per cagnolino e volpina!
+          if (m.tailMesh) {
+            const wagSpeed = m.happyBounce > 0 ? 22 : 7;
+            m.tailMesh.rotation.y = Math.sin(timeSec * wagSpeed + i) * 0.45;
+          }
+
+          const distToPlayer = Math.hypot(player.x - m.x, player.z - m.z);
+          if (m.moving) {
+            m.walkTimer -= dt;
+            const nx = m.x + Math.sin(m.yaw) * m.speed * dt;
+            const nz = m.z + Math.cos(m.yaw) * m.speed * dt;
+
+            if (nx > 2 && nx < WORLD_X - 3 && nz > 2 && nz < WORLD_Z - 3) {
+              const targetY = findSurfaceY(nx, nz);
+              const groundBlock = getBlock(Math.floor(nx), targetY - 1, Math.floor(nz));
+              if (Math.abs(targetY - m.y) <= 1.05 && groundBlock !== BLOCK.WATER) {
+                m.x = nx;
+                m.z = nz;
+                m.y += (targetY - m.y) * Math.min(1, dt * 10);
+              } else {
+                m.yaw += Math.PI * (0.6 + Math.random() * 0.8);
+              }
+            } else {
+              m.yaw += Math.PI * 0.85;
+            }
+
+            m.hopPhase += dt * (m.species === 'bunny' ? 9.5 : 6.5);
+            const legSwing = Math.sin(m.hopPhase) * 0.45;
+            m.legs.forEach((leg, idx) => {
+              leg.rotation.x = idx % 2 === 0 ? legSwing : -legSwing;
+            });
+
+            if (m.walkTimer <= 0) {
+              m.moving = false;
+              m.idleTimer = 1.4 + Math.random() * 2.8;
+            }
+          } else {
+            m.idleTimer -= dt;
+            m.legs.forEach((leg) => { leg.rotation.x *= 0.85; });
+            if (distToPlayer < 4.8 && isPlaying) {
+              const desiredYaw = Math.atan2(player.x - m.x, player.z - m.z);
+              m.yaw += Math.sin(desiredYaw - m.yaw) * Math.min(1, dt * 4);
+            }
+            if (m.idleTimer <= 0) {
+              m.moving = true;
+              m.walkTimer = 1.8 + Math.random() * 3.2;
+              m.yaw += (Math.random() - 0.5) * 2.4;
+            }
+          }
+
+          const bunnyHop = (m.species === 'bunny' && m.moving) ? Math.abs(Math.sin(m.hopPhase)) * 0.24 : 0;
+          const cuddleJump = Math.sin(m.happyBounce * Math.PI) * 0.55;
+          m.group.position.set(m.x, m.y + bunnyHop + cuddleJump, m.z);
+          m.group.rotation.y = m.yaw;
+        }
+      }
+
+      function raycastMob(maxDist) {
+        const ox = player.x;
+        const oy = player.y + player.eyeHeight;
+        const oz = player.z;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+
+        let closest = null;
+        let closestDist = maxDist;
+
+        for (let i = 0; i < mobs.length; i++) {
+          const m = mobs[i];
+          const cx = m.x;
+          const cy = m.y + m.height * 0.5;
+          const cz = m.z;
+          const vx = cx - ox;
+          const vy = cy - oy;
+          const vz = cz - oz;
+          const proj = vx * dir.x + vy * dir.y + vz * dir.z;
+          if (proj < 0.3 || proj > closestDist) continue;
+          const px = ox + dir.x * proj;
+          const py = oy + dir.y * proj;
+          const pz = oz + dir.z * proj;
+          const perpDist = Math.hypot(cx - px, cy - py, cz - pz);
+          if (perpDist <= m.radius) {
+            closestDist = proj;
+            closest = m;
+          }
+        }
+        return closest;
+      }
+
+      function petMob(mob) {
+        if (!mob) return;
+        player.swingAnim = 1.0;
+        mob.happyBounce = 1.0;
+        mob.moving = false;
+        mob.idleTimer = 2.6;
+        mob.yaw = Math.atan2(player.x - mob.x, player.z - mob.z);
+        cuddlesCount++;
+        dom.hudCuddles.textContent = `🐾 ${cuddlesCount} Coccol${cuddlesCount === 1 ? 'a' : 'e'}`;
+        spawnCuddleBurst(mob.x, mob.y + mob.height * 0.65, mob.z);
+        SoundFX.pet(mob.species);
+        showToast(mob.cuteMsg);
+      }
+
+      // Farfalline & lucciole colorate (giallo sole, azzurro cielo, menta, corallo)
+      function initAmbientFireflies() {
+        const geo = new THREE.BoxGeometry(0.12, 0.08, 0.12);
+        const palette = [0xfef08a, 0x7dd3fc, 0x6ee7b7, 0xfdba74];
+        for (let i = 0; i < 30; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: palette[i % palette.length],
+            transparent: true,
+            opacity: 0.9
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(
+            3 + Math.random() * (WORLD_X - 6),
+            WATER_LEVEL + 2.5 + Math.random() * 10,
+            3 + Math.random() * (WORLD_Z - 6)
+          );
+          scene.add(mesh);
+          ambientFireflies.push({
+            mesh,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.7 + Math.random() * 0.8
+          });
+        }
+      }
+
+      function updateAmbientFireflies(dt) {
+        for (let i = 0; i < ambientFireflies.length; i++) {
+          const f = ambientFireflies[i];
+          f.phase += dt * f.speed * 2.2;
+          f.mesh.position.x += Math.cos(f.phase) * 0.5 * dt;
+          f.mesh.position.y += Math.sin(f.phase * 1.6) * 0.35 * dt;
+          f.mesh.position.z += Math.sin(f.phase * 0.9) * 0.5 * dt;
+          f.mesh.rotation.y += dt * 2.4;
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 9. AZIONI DI SCAVO, PIAZZAMENTO & COCCOLE
+      // -------------------------------------------------------------------
+      function mineTargetBlock() {
+        const mobHit = raycastMob(5.5);
+        if (mobHit) {
+          petMob(mobHit);
+          return;
+        }
+        player.swingAnim = 1.0;
+        const hit = raycastVoxel(6.2);
+        if (!hit) return;
+        const info = BLOCK_INFO[hit.blockId];
+        if (!info.breakable) {
+          showToast('🌌 La Roccia Magica sul fondo è indistruttibile!');
+          SoundFX.mine('stone');
+          return;
+        }
+        setBlockAndRebuild(hit.x, hit.y, hit.z, BLOCK.AIR);
+        spawnBreakParticles(hit.x, hit.y, hit.z, info.color);
+        SoundFX.mine(info.sound);
+        blocksMinedCount++;
+      }
+
+      function playerOverlapsBlock(bx, by, bz) {
+        const minX = player.x - player.radius;
+        const maxX = player.x + player.radius;
+        const minY = player.y;
+        const maxY = player.y + player.height;
+        const minZ = player.z - player.radius;
+        const maxZ = player.z + player.radius;
+        return (
+          maxX > bx && minX < bx + 1 &&
+          maxY > by && minY < by + 1 &&
+          maxZ > bz && minZ < bz + 1
+        );
+      }
+
+      function placeSelectedBlock() {
+        const mobHit = raycastMob(5.5);
+        if (mobHit) {
+          petMob(mobHit);
+          return;
+        }
+        player.swingAnim = 1.0;
+        const hit = raycastVoxel(6.2);
+        if (!hit) return;
+        const tx = hit.x + hit.nx;
+        const ty = hit.y + hit.ny;
+        const tz = hit.z + hit.nz;
+        if (!inBounds(tx, ty, tz)) return;
+
+        const blockId = HOTBAR_BLOCKS[selectedSlot];
+        if (BLOCK_INFO[blockId].solid && playerOverlapsBlock(tx, ty, tz)) {
+          return;
+        }
+        setBlockAndRebuild(tx, ty, tz, blockId);
+        SoundFX.place(BLOCK_INFO[blockId].sound);
+        blocksPlacedCount++;
+      }
+
+      // -------------------------------------------------------------------
+      // 10. HOTBAR CON ICONE PIXEL-ART ESTRATTE DALL'ATLANTE

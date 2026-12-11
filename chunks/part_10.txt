@@ -1,0 +1,231 @@
+          }
+        }
+        dom.joystickZone.addEventListener('touchend', resetJoystick);
+        dom.joystickZone.addEventListener('touchcancel', resetJoystick);
+
+        // Controlli Touch: Trascina sullo schermo per guardare attorno
+        dom.canvas.addEventListener('touchstart', (e) => {
+          if (!isPlaying || isPaused) return;
+          SoundFX.init();
+          if (touchInput.lookId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.lookId = t.identifier;
+          touchInput.lastLookX = t.clientX;
+          touchInput.lastLookY = t.clientY;
+        }, { passive: true });
+
+        dom.canvas.addEventListener('touchmove', (e) => {
+          if (!isPlaying || isPaused) return;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === touchInput.lookId) {
+              const dx = t.clientX - touchInput.lastLookX;
+              const dy = t.clientY - touchInput.lastLookY;
+              touchInput.lastLookX = t.clientX;
+              touchInput.lastLookY = t.clientY;
+              player.yaw -= dx * 0.0055;
+              player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * 0.0055));
+            }
+          }
+        }, { passive: true });
+
+        function endTouchLook(e) {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.lookId) {
+              touchInput.lookId = null;
+            }
+          }
+        }
+        dom.canvas.addEventListener('touchend', endTouchLook);
+        dom.canvas.addEventListener('touchcancel', endTouchLook);
+
+        // Pulsanti Azione Touch
+        dom.touchMine.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isPlaying && !isPaused) mineTargetBlock();
+        });
+        dom.touchPlace.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isPlaying && !isPaused) placeSelectedBlock();
+        });
+
+        dom.touchJump.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          touchInput.jumpHeld = true;
+        }, { passive: false });
+        dom.touchJump.addEventListener('touchend', () => { touchInput.jumpHeld = false; });
+        dom.touchJump.addEventListener('touchcancel', () => { touchInput.jumpHeld = false; });
+        dom.touchJump.addEventListener('mousedown', () => { touchInput.jumpHeld = true; });
+        dom.touchJump.addEventListener('mouseup', () => { touchInput.jumpHeld = false; });
+
+        dom.touchDown.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (player.flying) touchInput.downHeld = true;
+          else toggleFlyMode();
+        }, { passive: false });
+        dom.touchDown.addEventListener('touchend', () => { touchInput.downHeld = false; });
+        dom.touchDown.addEventListener('touchcancel', () => { touchInput.downHeld = false; });
+        dom.touchDown.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!player.flying) toggleFlyMode();
+        });
+
+        // Ridimensionamento finestra responsivo
+        window.addEventListener('resize', () => {
+          if (!camera || !renderer) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 15. LOOP PRINCIPALE DI ANIMAZIONE (60 FPS)
+      // -------------------------------------------------------------------
+      let lastFrameTime = 0;
+      let hudUpdateAccum = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+        lastFrameTime = now;
+
+        updateSkyAndClouds(dt);
+        updateParticles(dt);
+        updateAmbientFireflies(dt);
+        updateMobs(dt, now * 0.001);
+
+        if (isPlaying && !isPaused) {
+          updatePlayer(dt);
+
+          // Controlla prima se stai puntando un animaletto da coccolare!
+          targetedMob = raycastMob(5.5);
+          if (targetedMob) {
+            selectionBox.visible = false;
+            dom.crosshair.classList.add('pet-mode');
+            dom.petPrompt.textContent = `🐾 Coccola ${targetedMob.label}!`;
+            dom.petPrompt.classList.add('visible');
+            if (dom.touchMineIco) dom.touchMineIco.textContent = '🐾';
+            if (dom.touchMineLbl) dom.touchMineLbl.textContent = 'Coccola';
+          } else {
+            dom.crosshair.classList.remove('pet-mode');
+            dom.petPrompt.classList.remove('visible');
+            if (dom.touchMineIco) dom.touchMineIco.textContent = '⛏️';
+            if (dom.touchMineLbl) dom.touchMineLbl.textContent = 'Scava';
+
+            currentTarget = raycastVoxel(6.2);
+            if (currentTarget) {
+              selectionBox.visible = true;
+              selectionBox.position.set(currentTarget.x + 0.5, currentTarget.y + 0.5, currentTarget.z + 0.5);
+            } else {
+              selectionBox.visible = false;
+            }
+          }
+
+          hudUpdateAccum += dt;
+          if (hudUpdateAccum > 0.12) {
+            hudUpdateAccum = 0;
+            dom.hudCoords.textContent = `🧭 ${Math.floor(player.x)}, ${Math.floor(player.y)}, ${Math.floor(player.z)}`;
+          }
+        } else if (!isPlaying) {
+          // Telecamera panoramica orbitante sullo sfondo del menu
+          const t = now * 0.00018;
+          const cx = WORLD_X / 2;
+          const cz = WORLD_Z / 2;
+          camera.position.set(cx + Math.cos(t) * 20, 18.5, cz + Math.sin(t) * 20);
+          camera.lookAt(cx, 8, cz);
+          selectionBox.visible = false;
+          dom.petPrompt.classList.remove('visible');
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // -------------------------------------------------------------------
+      // 16. INIZIALIZZAZIONE SICURA ALL'AVVIO (WINDOW.ONLOAD)
+      // -------------------------------------------------------------------
+      function initGame() {
+        if (initialized) return;
+        initialized = true;
+
+        try {
+          // Raccogli riferimenti DOM
+          dom.canvas = document.getElementById('game-canvas');
+          dom.underwaterTint = document.getElementById('underwater-tint');
+          dom.crosshair = document.getElementById('crosshair');
+          dom.petPrompt = document.getElementById('pet-prompt');
+          dom.hudTop = document.getElementById('hud-top');
+          dom.hudCuddles = document.getElementById('hud-cuddles');
+          dom.hudCoords = document.getElementById('hud-coords');
+          dom.hudMode = document.getElementById('hud-mode');
+          dom.timeBadge = document.getElementById('hud-time-badge');
+          dom.btnFly = document.getElementById('btn-fly');
+          dom.btnCycleTime = document.getElementById('btn-cycle-time');
+          dom.btnToggleTouch = document.getElementById('btn-toggle-touch');
+          dom.btnSound = document.getElementById('btn-sound');
+          dom.btnPause = document.getElementById('btn-pause');
+          dom.desktopHint = document.getElementById('desktop-hint');
+          dom.hotbarWrap = document.getElementById('hotbar-wrap');
+          dom.hotbar = document.getElementById('hotbar');
+          dom.blockNameLabel = document.getElementById('block-name-label');
+          dom.touchControls = document.getElementById('touch-controls');
+          dom.joystickZone = document.getElementById('joystick-zone');
+          dom.joystickKnob = document.getElementById('joystick-knob');
+          dom.touchMine = document.getElementById('touch-mine');
+          dom.touchMineIco = document.getElementById('touch-mine-ico');
+          dom.touchMineLbl = document.getElementById('touch-mine-lbl');
+          dom.touchPlace = document.getElementById('touch-place');
+          dom.touchJump = document.getElementById('touch-jump');
+          dom.touchDown = document.getElementById('touch-down');
+          dom.touchDownLbl = document.getElementById('touch-down-lbl');
+          dom.startScreen = document.getElementById('start-screen');
+          dom.pauseScreen = document.getElementById('pause-screen');
+          dom.pauseStats = document.getElementById('pause-stats');
+          dom.splashMsg = document.getElementById('splash-msg');
+          dom.btnStartNew = document.getElementById('btn-start-new');
+          dom.btnContinueSaved = document.getElementById('btn-continue-saved');
+          dom.btnResume = document.getElementById('btn-resume');
+          dom.btnSaveWorld = document.getElementById('btn-save-world');
+          dom.btnTeleportSpawn = document.getElementById('btn-teleport-spawn');
+          dom.btnBackTitle = document.getElementById('btn-back-title');
+          dom.confirmDialog = document.getElementById('confirm-dialog');
+          dom.confirmCancel = document.getElementById('confirm-cancel');
+          dom.confirmOk = document.getElementById('confirm-ok');
+          dom.toast = document.getElementById('toast');
+
+          if (typeof THREE === 'undefined') {
+            showToast('⚠️ Errore nel caricamento di Three.js: controlla la connessione.');
+            return;
+          }
+
+          // Frase splash casuale
+          dom.splashMsg.textContent = SPLASH_MESSAGES[Math.floor(Math.random() * SPLASH_MESSAGES.length)];
+
+          // Rilevamento automatico touch per smartphone/tablet
+          touchModeEnabled = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
+          dom.btnToggleTouch.classList.toggle('active-mode', touchModeEnabled);
+          dom.btnToggleTouch.setAttribute('aria-pressed', touchModeEnabled ? 'true' : 'false');
+
+          // Crea texture, scena 3D, hotbar e mondo panoramico di sfondo
+          createProceduralAtlas();
+          initThreeScene();
+          buildHotbarUI();
+          updateHandBlockVisual();
+          setupEventListeners();
+          updateSavedButtonVisibility();
+          generateWorld('hills', 2026);
+
+          requestAnimationFrame(animate);
+        } catch (err) {
+          console.error('Errore avvio EneaCraft:', err);
+        }
+      }
+
+      window.onload = initGame;
+      if (document.readyState === 'complete') {
+        initGame();
+      }
+    })();
+  </script>
+</body>
+</html>

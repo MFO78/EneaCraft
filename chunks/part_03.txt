@@ -1,0 +1,332 @@
+      <button type="button" class="mc-btn mc-btn-secondary" id="confirm-cancel">Resta qui</button>
+      <button type="button" class="mc-btn mc-btn-primary" id="confirm-ok">Salva ed Esci 💾</button>
+    </div>
+  </dialog>
+
+  <!-- Notifica Toast accessibile -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* =====================================================================
+       ENEACRAFT — MOTORE VOXEL 3D COMPLETO IN HTML5 + THREE.JS
+       Versione solare, tenera e divertente per maschietti e femminucce!
+       ===================================================================== */
+    (function () {
+      'use strict';
+
+      // -------------------------------------------------------------------
+      // 1. COSTANTI DEL MONDO E DEFINIZIONE BLOCCHI
+      // -------------------------------------------------------------------
+      const WORLD_X = 48;
+      const WORLD_Y = 24;
+      const WORLD_Z = 48;
+      const CHUNK_SIZE = 16; // 3x3 = 9 chunk sul piano XZ
+      const CHUNKS_X = WORLD_X / CHUNK_SIZE;
+      const CHUNKS_Z = WORLD_Z / CHUNK_SIZE;
+      const WATER_LEVEL = 6;
+      const SAVE_KEY = 'eneacraft_save_v2';
+
+      // ID Blocchi
+      const BLOCK = {
+        AIR: 0,
+        GRASS: 1,
+        DIRT: 2,
+        STONE: 3,
+        PLANKS: 4,
+        WOOD: 5,
+        LEAVES: 6,        // Chioma Verde Smeraldo con fiorellini/meline
+        BRICK: 7,         // Mattoni Caldi Terracotta
+        SAND: 8,          // Sabbia Dorata
+        GLASS: 9,         // Vetro Azzurro Cristallo
+        STAR_BLOCK: 10,   // Blocco Stella Turchese-Oro
+        WATER: 11,
+        BEDROCK: 12,
+        GOLD: 13,
+        BLOSSOM: 14       // Chioma Fiorita (albero decorativo raro)
+      };
+
+      // Indici delle tile nell'atlante 4x4 (16 texture 16x16 pixel)
+      const TILE = {
+        GRASS_TOP: 0,
+        GRASS_SIDE: 1,
+        DIRT: 2,
+        STONE: 3,
+        PLANKS: 4,
+        WOOD_SIDE: 5,
+        WOOD_TOP: 6,
+        LEAVES: 7,
+        BRICK: 8,
+        SAND: 9,
+        GLASS: 10,
+        STAR_BLOCK: 11,
+        WATER: 12,
+        BEDROCK: 13,
+        GOLD: 14,
+        BLOSSOM: 15
+      };
+
+      // Metadati blocchi (palette fresca, naturale, luminosa per tutti)
+      const BLOCK_INFO = {
+        [BLOCK.AIR]:        { name: 'Aria',                solid: false, transparent: true,  breakable: false },
+        [BLOCK.GRASS]:      { name: 'Erba Fiorita 🌿',     solid: true,  transparent: false, breakable: true, top: TILE.GRASS_TOP, bottom: TILE.DIRT, side: TILE.GRASS_SIDE, sound: 'grass', color: 0x5cd65c },
+        [BLOCK.DIRT]:       { name: 'Terra Soffice 🟤',    solid: true,  transparent: false, breakable: true, top: TILE.DIRT, bottom: TILE.DIRT, side: TILE.DIRT, sound: 'dirt', color: 0xb07d56 },
+        [BLOCK.STONE]:      { name: 'Pietra Castello 🏰',  solid: true,  transparent: false, breakable: true, top: TILE.STONE, bottom: TILE.STONE, side: TILE.STONE, sound: 'stone', color: 0x9aa5b4 },
+        [BLOCK.PLANKS]:     { name: 'Assi di Legno 🪵',    solid: true,  transparent: false, breakable: true, top: TILE.PLANKS, bottom: TILE.PLANKS, side: TILE.PLANKS, sound: 'wood', color: 0xdfb174 },
+        [BLOCK.WOOD]:       { name: 'Tronco Quercia 🌳',   solid: true,  transparent: false, breakable: true, top: TILE.WOOD_TOP, bottom: TILE.WOOD_TOP, side: TILE.WOOD_SIDE, sound: 'wood', color: 0x8a6147 },
+        [BLOCK.LEAVES]:     { name: 'Foglie Smeraldo 🍃',  solid: true,  transparent: false, breakable: true, top: TILE.LEAVES, bottom: TILE.LEAVES, side: TILE.LEAVES, sound: 'grass', color: 0x4cc764 },
+        [BLOCK.BRICK]:      { name: 'Mattoni Caldi 🧱',    solid: true,  transparent: false, breakable: true, top: TILE.BRICK, bottom: TILE.BRICK, side: TILE.BRICK, sound: 'stone', color: 0xd96b52 },
+        [BLOCK.SAND]:       { name: 'Sabbia Dorata 🏖️',    solid: true,  transparent: false, breakable: true, top: TILE.SAND, bottom: TILE.SAND, side: TILE.SAND, sound: 'dirt', color: 0xf4dc96 },
+        [BLOCK.GLASS]:      { name: 'Vetro Azzurro 🪟',    solid: true,  transparent: true,  breakable: true, top: TILE.GLASS, bottom: TILE.GLASS, side: TILE.GLASS, sound: 'glass', color: 0xbae6fd },
+        [BLOCK.STAR_BLOCK]: { name: 'Blocco Stella ⭐',    solid: true,  transparent: false, breakable: true, top: TILE.STAR_BLOCK, bottom: TILE.STAR_BLOCK, side: TILE.STAR_BLOCK, sound: 'glass', color: 0x5eead4 },
+        [BLOCK.WATER]:      { name: 'Acqua Laguna 💧',     solid: false, transparent: true,  breakable: false, top: TILE.WATER, bottom: TILE.WATER, side: TILE.WATER, sound: 'water', color: 0x38bdf8 },
+        [BLOCK.BEDROCK]:    { name: 'Roccia Magica 🌌',    solid: true,  transparent: false, breakable: false, top: TILE.BEDROCK, bottom: TILE.BEDROCK, side: TILE.BEDROCK, sound: 'stone', color: 0x475569 },
+        [BLOCK.GOLD]:       { name: 'Tesoro d\'Oro ✨',    solid: true,  transparent: false, breakable: true, top: TILE.GOLD, bottom: TILE.GOLD, side: TILE.GOLD, sound: 'glass', color: 0xfbbf24 },
+        [BLOCK.BLOSSOM]:    { name: 'Albero Fiorito 🌼',   solid: true,  transparent: false, breakable: true, top: TILE.BLOSSOM, bottom: TILE.BLOSSOM, side: TILE.BLOSSOM, sound: 'grass', color: 0xfde047 }
+      };
+
+      // I 10 blocchi selezionabili nella Hotbar
+      const HOTBAR_BLOCKS = [
+        BLOCK.GRASS,
+        BLOCK.DIRT,
+        BLOCK.STONE,
+        BLOCK.PLANKS,
+        BLOCK.WOOD,
+        BLOCK.LEAVES,
+        BLOCK.BRICK,
+        BLOCK.SAND,
+        BLOCK.GLASS,
+        BLOCK.STAR_BLOCK
+      ];
+
+      const SPLASH_MESSAGES = [
+        'Costruisci, esplora e coccola i cuccioli! 🐾',
+        'Cagnolini, panda, volpine e pecorelle! 🐶🐼🦊',
+        'Costruisci castelli, razzi o case sull\'albero! 🏰',
+        'Nuvolette soffici e arcobaleni! 🌈',
+        'Un mondo tenero per tutti gli esploratori! 🧭',
+        'Fatto con simpatia per Enea! ⭐'
+      ];
+
+      // -------------------------------------------------------------------
+      // 2. STATO DEL GIOCO E DEL GIOCATORE
+      // -------------------------------------------------------------------
+      let worldData = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
+      let currentBiome = 'hills';
+      let currentSeed = 1337;
+      let isPlaying = false;
+      let isPaused = false;
+      let soundEnabled = true;
+      let touchModeEnabled = false;
+      let selectedSlot = 0;
+      let initialized = false;
+
+      // Ciclo giorno/notte (0.0 = alba, 0.25 = mezzogiorno, 0.5 = tramonto, 0.75 = notte)
+      let timeOfDay = 0.24;
+      let autoCycleTime = true;
+      let blocksPlacedCount = 0;
+      let blocksMinedCount = 0;
+      let cuddlesCount = 0;
+
+      // Stato fisica del giocatore
+      const player = {
+        x: WORLD_X / 2,
+        y: 14,
+        z: WORLD_Z / 2,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        yaw: 0,
+        pitch: -0.1,
+        radius: 0.32,
+        height: 1.72,
+        eyeHeight: 1.54,
+        onGround: false,
+        inWater: false,
+        flying: false,
+        stepTimer: 0,
+        bobPhase: 0,
+        swingAnim: 0,
+        lastSpaceTap: 0
+      };
+
+      // Stato input tastiera e touch
+      const keys = Object.create(null);
+      const touchInput = {
+        moveX: 0,
+        moveY: 0,
+        jumpHeld: false,
+        downHeld: false,
+        joystickId: null,
+        lookId: null,
+        lastLookX: 0,
+        lastLookY: 0
+      };
+
+      // Stato drag mouse (fallback quando Pointer Lock non è attivo)
+      const mouseState = {
+        dragging: false,
+        moved: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0,
+        button: 0
+      };
+
+      // Oggetti Three.js
+      let scene, camera, renderer;
+      let ambientLight, sunLight, hemiLight;
+      let sunMesh, moonMesh, cloudGroup, rainbowGroup, starField;
+      let selectionBox, handGroup, handBlockMesh;
+      let opaqueMaterial, transparentMaterial;
+      let atlasCanvas, atlasTexture, sparkleTexture;
+      let chunkMeshes = [];
+      let particles = [];
+      let cuddleParticles = [];
+      let ambientFireflies = [];
+      let mobs = [];
+      let currentTarget = null;
+      let targetedMob = null;
+      let toastTimer = null;
+
+      // Riferimenti DOM
+      const dom = {};
+
+      // -------------------------------------------------------------------
+      // 3. MOTORE AUDIO MORBIDO & GIOCOSO (WEB AUDIO API)
+      // -------------------------------------------------------------------
+      const SoundFX = {
+        ctx: null,
+        init() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (_) {}
+        },
+        playTone(freqStart, freqEnd, duration, type, volume, delay) {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime + (delay || 0);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {}
+        },
+        playNoise(duration, filterFreq, volume) {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const sampleRate = this.ctx.sampleRate;
+            const length = Math.floor(sampleRate * duration);
+            const buffer = this.ctx.createBuffer(1, length, sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.4));
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = filterFreq;
+            filter.Q.value = 1.6;
+            const gain = this.ctx.createGain();
+            gain.gain.value = volume;
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start();
+          } catch (_) {}
+        },
+        mine(materialType) {
+          if (materialType === 'stone') {
+            this.playTone(360, 240, 0.1, 'triangle', 0.12);
+            this.playNoise(0.07, 1100, 0.09);
+          } else if (materialType === 'wood') {
+            this.playTone(320, 210, 0.09, 'triangle', 0.12);
+          } else if (materialType === 'glass') {
+            this.playTone(980, 1320, 0.13, 'sine', 0.1);
+            this.playTone(1480, 1760, 0.11, 'sine', 0.07, 0.04);
+          } else {
+            this.playTone(280, 410, 0.085, 'sine', 0.11);
+            this.playNoise(0.07, 650, 0.08);
+          }
+        },
+        place(materialType) {
+          if (materialType === 'glass') {
+            this.playTone(880, 1175, 0.1, 'sine', 0.1);
+          } else {
+            this.playTone(330, 523, 0.08, 'sine', 0.11);
+          }
+        },
+        pet(species) {
+          // Allegra melodia marimba + versetto dell'animaletto!
+          this.playTone(523.25, 523.25, 0.12, 'sine', 0.1, 0);
+          this.playTone(659.25, 659.25, 0.12, 'sine', 0.1, 0.07);
+          this.playTone(783.99, 1046.5, 0.2, 'sine', 0.11, 0.14);
+          if (species === 'puppy') {
+            // Bau bau allegro!
+            this.playTone(380, 520, 0.08, 'triangle', 0.11, 0.02);
+            this.playTone(410, 560, 0.09, 'triangle', 0.11, 0.13);
+          } else if (species === 'panda') {
+            // Versetto morbido da panda
+            this.playTone(260, 340, 0.15, 'sine', 0.11, 0.03);
+            this.playTone(320, 280, 0.14, 'sine', 0.09, 0.16);
+          } else if (species === 'fox') {
+            // Yip-yip giocoso!
+            this.playTone(660, 920, 0.08, 'triangle', 0.09, 0.02);
+            this.playTone(720, 980, 0.08, 'triangle', 0.09, 0.12);
+          } else if (species === 'sheep') {
+            this.playTone(340, 390, 0.15, 'triangle', 0.09, 0.03);
+            this.playTone(390, 320, 0.17, 'triangle', 0.08, 0.17);
+          } else if (species === 'bunny') {
+            this.playTone(760, 980, 0.08, 'sine', 0.09, 0.03);
+            this.playTone(840, 1080, 0.08, 'sine', 0.09, 0.12);
+          } else {
+            // Pulcino: pio-pio!
+            this.playTone(1100, 1480, 0.08, 'sine', 0.09, 0.02);
+            this.playTone(1180, 1560, 0.09, 'sine', 0.09, 0.12);
+          }
+        },
+        step(inWater) {
+          if (inWater) {
+            this.playTone(340, 520, 0.08, 'sine', 0.05);
+          } else {
+            this.playNoise(0.04, 480 + Math.random() * 140, 0.04);
+          }
+        },
+        jump() {
+          this.playTone(310, 560, 0.12, 'sine', 0.09);
+        },
+        click() {
+          this.playTone(660, 880, 0.06, 'sine', 0.08);
+        }
+      };
+
+      // -------------------------------------------------------------------
+      // 4. GENERATORE PROCEDURALE DI TEXTURE PIXEL-ART (ATLANTE 4x4)
+      // -------------------------------------------------------------------
+      function createProceduralAtlas() {
+        const TILE_PX = 16;
+        const GRID = 4;
+        const canvas = document.createElement('canvas');
+        canvas.width = TILE_PX * GRID;
+        canvas.height = TILE_PX * GRID;
+        const ctx = canvas.getContext('2d');
+

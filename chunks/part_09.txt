@@ -1,0 +1,386 @@
+            player.z = data.player.z;
+            player.yaw = data.player.yaw || 0;
+            player.pitch = data.player.pitch || 0;
+            player.flying = !!data.player.flying;
+            syncFlyUI();
+          } else {
+            spawnPlayerSafe();
+          }
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function updateSavedButtonVisibility() {
+        let hasSave = false;
+        try {
+          hasSave = !!localStorage.getItem(SAVE_KEY);
+        } catch (_) {
+          hasSave = false;
+        }
+        dom.btnContinueSaved.classList.toggle('hidden', !hasSave);
+      }
+
+      // -------------------------------------------------------------------
+      // 13. GESTIONE UI, POINTER LOCK & TOAST
+      // -------------------------------------------------------------------
+      function showToast(msg) {
+        dom.toast.textContent = msg;
+        dom.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          dom.toast.classList.remove('show');
+        }, 2300);
+      }
+
+      function syncFlyUI() {
+        if (!dom.btnFly) return;
+        dom.btnFly.classList.toggle('active-mode', player.flying);
+        dom.btnFly.setAttribute('aria-pressed', player.flying ? 'true' : 'false');
+        dom.hudMode.textContent = player.flying ? '🪁 Modalità Volo' : '🥾 Cammina';
+        dom.touchDownLbl.textContent = player.flying ? 'Scendi' : 'Vola';
+      }
+
+      function toggleFlyMode() {
+        player.flying = !player.flying;
+        player.vy = 0;
+        syncFlyUI();
+        showToast(player.flying ? '🪁 Volo attivato! (Spazio sali, Shift scendi)' : '🥾 Modalità Camminata');
+      }
+
+      function requestPointerLockSafe() {
+        try {
+          if (dom.canvas && dom.canvas.requestPointerLock) {
+            const res = dom.canvas.requestPointerLock();
+            if (res && typeof res.catch === 'function') res.catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      function exitPointerLockSafe() {
+        try {
+          if (document.pointerLockElement && document.exitPointerLock) {
+            document.exitPointerLock();
+          }
+        } catch (_) {}
+      }
+
+      function enterGameUI() {
+        isPlaying = true;
+        isPaused = false;
+        dom.startScreen.classList.add('hidden');
+        dom.pauseScreen.classList.add('hidden');
+        dom.hudTop.classList.remove('hidden');
+        dom.hotbarWrap.classList.remove('hidden');
+        dom.crosshair.classList.add('visible');
+        dom.desktopHint.classList.toggle('hidden', touchModeEnabled);
+        dom.touchControls.classList.toggle('visible', touchModeEnabled);
+      }
+
+      function openPauseMenu() {
+        if (!isPlaying || isPaused) return;
+        isPaused = true;
+        exitPointerLockSafe();
+        dom.pauseStats.textContent = `🐾 Coccole: ${cuddlesCount} · Blocchi piazzati: ${blocksPlacedCount} · Scavati: ${blocksMinedCount}`;
+        dom.pauseScreen.classList.remove('hidden');
+        dom.crosshair.classList.remove('visible');
+        dom.petPrompt.classList.remove('visible');
+        dom.touchControls.classList.remove('visible');
+      }
+
+      function resumeGame() {
+        if (!isPlaying) return;
+        isPaused = false;
+        dom.pauseScreen.classList.add('hidden');
+        dom.crosshair.classList.add('visible');
+        dom.touchControls.classList.toggle('visible', touchModeEnabled);
+        if (!touchModeEnabled) requestPointerLockSafe();
+      }
+
+      function returnToTitleScreen() {
+        isPlaying = false;
+        isPaused = false;
+        exitPointerLockSafe();
+        dom.pauseScreen.classList.add('hidden');
+        dom.hudTop.classList.add('hidden');
+        dom.hotbarWrap.classList.add('hidden');
+        dom.crosshair.classList.remove('visible');
+        dom.petPrompt.classList.remove('visible');
+        dom.desktopHint.classList.add('hidden');
+        dom.touchControls.classList.remove('visible');
+        dom.startScreen.classList.remove('hidden');
+        updateSavedButtonVisibility();
+      }
+
+      // -------------------------------------------------------------------
+      // 14. EVENT LISTENERS (TASTIERA, MOUSE, POINTER LOCK & TOUCH)
+      // -------------------------------------------------------------------
+      function setupEventListeners() {
+        // Selezione bioma nella schermata iniziale
+        document.querySelectorAll('.world-option').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            SoundFX.init();
+            SoundFX.click();
+            document.querySelectorAll('.world-option').forEach((b) => {
+              b.classList.remove('selected');
+              b.setAttribute('aria-checked', 'false');
+            });
+            btn.classList.add('selected');
+            btn.setAttribute('aria-checked', 'true');
+            currentBiome = btn.dataset.biome;
+          });
+        });
+
+        // Avvio Nuovo Mondo
+        dom.btnStartNew.addEventListener('click', () => {
+          SoundFX.init();
+          SoundFX.click();
+          generateWorld(currentBiome);
+          enterGameUI();
+          if (!touchModeEnabled) requestPointerLockSafe();
+          showToast('🌿 Benvenuto in EneaCraft! Esplora e coccola i cuccioli! 🐾');
+        });
+
+        // Continua Mondo Salvato
+        dom.btnContinueSaved.addEventListener('click', () => {
+          SoundFX.init();
+          SoundFX.click();
+          if (loadWorldFromStorage()) {
+            enterGameUI();
+            if (!touchModeEnabled) requestPointerLockSafe();
+            showToast('💾 Mondo caricato! Bentornato!');
+          } else {
+            showToast('⚠️ Nessun salvataggio valido trovato.');
+          }
+        });
+
+        // Pulsanti HUD superiore
+        dom.btnFly.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          toggleFlyMode();
+        });
+
+        dom.btnCycleTime.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          timeOfDay = (timeOfDay + 0.25) % 1.0;
+          showToast('🌈 Ora del giorno cambiata!');
+        });
+
+        dom.btnToggleTouch.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          touchModeEnabled = !touchModeEnabled;
+          dom.btnToggleTouch.classList.toggle('active-mode', touchModeEnabled);
+          dom.btnToggleTouch.setAttribute('aria-pressed', touchModeEnabled ? 'true' : 'false');
+          dom.touchControls.classList.toggle('visible', touchModeEnabled && isPlaying && !isPaused);
+          dom.desktopHint.classList.toggle('hidden', touchModeEnabled);
+          if (touchModeEnabled) exitPointerLockSafe();
+        });
+
+        dom.btnSound.addEventListener('click', (e) => {
+          e.stopPropagation();
+          soundEnabled = !soundEnabled;
+          dom.btnSound.textContent = soundEnabled ? '🎵 Audio' : '🔇 Muto';
+          dom.btnSound.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
+        });
+
+        dom.btnPause.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.click();
+          openPauseMenu();
+        });
+
+        // Pulsanti Menu Pausa
+        dom.btnResume.addEventListener('click', () => {
+          SoundFX.click();
+          resumeGame();
+        });
+
+        dom.btnSaveWorld.addEventListener('click', () => {
+          SoundFX.click();
+          saveWorldToStorage(false);
+        });
+
+        dom.btnTeleportSpawn.addEventListener('click', () => {
+          SoundFX.click();
+          spawnPlayerSafe();
+          resumeGame();
+          showToast('🏡 Tornato allo spawn!');
+        });
+
+        dom.btnBackTitle.addEventListener('click', () => {
+          SoundFX.click();
+          if (dom.confirmDialog && typeof dom.confirmDialog.showModal === 'function') {
+            dom.confirmDialog.showModal();
+          } else {
+            saveWorldToStorage(true);
+            returnToTitleScreen();
+          }
+        });
+
+        dom.confirmCancel.addEventListener('click', () => {
+          SoundFX.click();
+          dom.confirmDialog.close();
+        });
+
+        dom.confirmOk.addEventListener('click', () => {
+          SoundFX.click();
+          saveWorldToStorage(true);
+          dom.confirmDialog.close();
+          returnToTitleScreen();
+        });
+
+        // Tastiera Desktop
+        window.addEventListener('keydown', (e) => {
+          if (!isPlaying) return;
+
+          if (e.code === 'KeyP' || e.code === 'Escape') {
+            if (isPaused) resumeGame();
+            else openPauseMenu();
+            return;
+          }
+          if (isPaused) return;
+
+          if (e.code === 'Space' && !keys['Space']) {
+            const now = performance.now();
+            if (now - player.lastSpaceTap < 280) {
+              toggleFlyMode();
+              player.lastSpaceTap = 0;
+            } else {
+              player.lastSpaceTap = now;
+            }
+          }
+
+          keys[e.code] = true;
+
+          if (e.code === 'KeyV') toggleFlyMode();
+          if (e.code === 'KeyT') {
+            timeOfDay = (timeOfDay + 0.25) % 1.0;
+            showToast('🌈 Ora cambiata!');
+          }
+          if (e.code === 'KeyE' || e.code === 'KeyF') placeSelectedBlock();
+          if (e.code === 'KeyQ') mineTargetBlock();
+
+          // Tasti 1..9 e 0 per la Hotbar
+          if (e.key >= '1' && e.key <= '9') {
+            selectHotbarSlot(parseInt(e.key, 10) - 1);
+          } else if (e.key === '0') {
+            selectHotbarSlot(9);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+        });
+
+        // Rotella del mouse per cambiare blocco
+        window.addEventListener('wheel', (e) => {
+          if (!isPlaying || isPaused) return;
+          selectHotbarSlot(selectedSlot + (e.deltaY > 0 ? 1 : -1));
+        }, { passive: true });
+
+        // Impedisci menu contestuale sul canvas
+        dom.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Mouse su Canvas (Pointer Lock + fallback fluido trascina-per-guardare)
+        dom.canvas.addEventListener('mousedown', (e) => {
+          if (!isPlaying || isPaused) return;
+          SoundFX.init();
+
+          if (document.pointerLockElement === dom.canvas) {
+            if (e.button === 0) mineTargetBlock();
+            else if (e.button === 2) placeSelectedBlock();
+            return;
+          }
+
+          // Fallback se Pointer Lock non è attivo: distingue drag (guarda) da click (azione)
+          mouseState.dragging = true;
+          mouseState.moved = false;
+          mouseState.downX = e.clientX;
+          mouseState.downY = e.clientY;
+          mouseState.lastX = e.clientX;
+          mouseState.lastY = e.clientY;
+          mouseState.button = e.button;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!isPlaying || isPaused) return;
+          if (document.pointerLockElement === dom.canvas) {
+            player.yaw -= e.movementX * 0.0024;
+            player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - e.movementY * 0.0024));
+          } else if (mouseState.dragging) {
+            const dx = e.clientX - mouseState.lastX;
+            const dy = e.clientY - mouseState.lastY;
+            mouseState.lastX = e.clientX;
+            mouseState.lastY = e.clientY;
+            if (Math.hypot(e.clientX - mouseState.downX, e.clientY - mouseState.downY) > 6) {
+              mouseState.moved = true;
+            }
+            player.yaw -= dx * 0.0042;
+            player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * 0.0042));
+          }
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!mouseState.dragging) return;
+          const wasClick = !mouseState.moved;
+          const btn = mouseState.button;
+          mouseState.dragging = false;
+
+          if (wasClick && isPlaying && !isPaused) {
+            if (btn === 0) {
+              mineTargetBlock();
+              if (!touchModeEnabled) requestPointerLockSafe();
+            } else if (btn === 2) {
+              placeSelectedBlock();
+            }
+          }
+        });
+
+        // Controlli Touch: Joystick Virtuale (Sinistra)
+        const maxJoyRadius = 42;
+        function updateJoystickFromTouch(t) {
+          const rect = dom.joystickZone.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          let dx = t.clientX - cx;
+          let dy = t.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxJoyRadius) {
+            dx = (dx / dist) * maxJoyRadius;
+            dy = (dy / dist) * maxJoyRadius;
+          }
+          dom.joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+          touchInput.moveX = dx / maxJoyRadius;
+          touchInput.moveY = -dy / maxJoyRadius;
+        }
+
+        dom.joystickZone.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          SoundFX.init();
+          if (touchInput.joystickId !== null) return;
+          const t = e.changedTouches[0];
+          touchInput.joystickId = t.identifier;
+          updateJoystickFromTouch(t);
+        }, { passive: false });
+
+        dom.joystickZone.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.joystickId) {
+              updateJoystickFromTouch(e.changedTouches[i]);
+            }
+          }
+        }, { passive: false });
+
+        function resetJoystick(e) {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchInput.joystickId) {
+              touchInput.joystickId = null;
+              touchInput.moveX = 0;
+              touchInput.moveY = 0;
+              dom.joystickKnob.style.transform = 'translate(-50%, -50%)';
+            }
