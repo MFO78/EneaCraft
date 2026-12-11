@@ -1554,6 +1554,7 @@
           placeTree(sx + 8, 8, sz + 3, true);
         }
 
+        expansionTerrain();
         rebuildAllChunks();
         spawnPlayerSafe();
         spawnCuteMobs();
@@ -1664,6 +1665,7 @@
               const info = BLOCK_INFO[id];
               const target = info.transparent ? tr : op;
 
+              for (const shape of (info.boxes || [[0,0,0,1,1,1]])) {
               for (let f = 0; f < 6; f++) {
                 const face = FACES[f];
                 const nx = x + face.dir[0];
@@ -1671,10 +1673,10 @@
                 const nz = z + face.dir[2];
                 const neighborId = getBlock(nx, ny, nz);
 
-                if (info.transparent) {
+                if (!info.boxes && !BLOCK_INFO[neighborId].boxes && info.transparent) {
                   if (neighborId === id) continue;
                   if (id === BLOCK.WATER && neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
-                } else {
+                } else if (!info.boxes && !BLOCK_INFO[neighborId].boxes) {
                   if (neighborId !== BLOCK.AIR && !BLOCK_INFO[neighborId].transparent) continue;
                 }
 
@@ -1692,16 +1694,18 @@
 
                 for (let c = 0; c < 4; c++) {
                   const corner = face.corners[c];
-                  const vy = y + corner[1] + (corner[1] === 1 ? waterDrop : 0);
-                  target.pos.push(x + corner[0], vy, z + corner[2]);
+                  const vy = y + shape[1] + corner[1]*shape[4] + (corner[1] === 1 ? waterDrop : 0);
+                  target.pos.push(x + shape[0] + corner[0]*shape[3], vy, z + shape[2] + corner[2]*shape[5]);
                   target.norm.push(face.dir[0], face.dir[1], face.dir[2]);
                   target.uv.push(uvList[c][0], uvList[c][1]);
                   const ao = info.transparent ? 1.0 : computeVertexAO(x, y, z, face.dir, corner);
                   const shadeVal = face.shade * ao;
-                  target.col.push(shadeVal, shadeVal, shadeVal);
+                  const tint=info.tint;
+                  target.col.push(shadeVal*(tint?tint.r:1),shadeVal*(tint?tint.g:1),shadeVal*(tint?tint.b:1));
                 }
 
                 target.idx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+              }
               }
             }
           }
@@ -1804,6 +1808,7 @@
       }
 
       function updatePlayer(dt) {
+        expansionCrouch();
         // Direzione di movimento da tastiera + joystick touch
         let forward = 0;
         let strafe = 0;
@@ -1832,7 +1837,7 @@
         player.inWater = (feetBlock === BLOCK.WATER || headBlock === BLOCK.WATER);
         dom.underwaterTint.classList.toggle('active', headBlock === BLOCK.WATER);
 
-        const baseSpeed = player.flying ? 8.8 : (player.inWater ? 3.5 : 5.4);
+        const baseSpeed = player.flying ? 8.8 : (crouching ? 2 : (player.inWater ? 3.5 : 5.4));
         player.vx = moveDirX * baseSpeed;
         player.vz = moveDirZ * baseSpeed;
 
@@ -1848,7 +1853,7 @@
           if (jumpPressed) player.vy = 4.2;
           player.vy = Math.max(-3.5, Math.min(4.5, player.vy));
         } else {
-          player.vy -= 21.0 * dt;
+          player.vy -= (currentBiome === 'moon' ? 3.5 : currentBiome === 'mars' ? 8 : 21) * dt;
           if (jumpPressed && player.onGround) {
             player.vy = 8.1;
             player.onGround = false;
@@ -1859,12 +1864,12 @@
 
         // Spostamento separato su X, Z, Y con collisioni fluide
         const nextX = Math.max(0.6, Math.min(WORLD_X - 0.6, player.x + player.vx * dt));
-        if (!collidesWithWorld(nextX, player.y, player.z)) {
+        if (!collidesWithWorld(nextX, player.y, player.z) && !(crouching && player.onGround && !expansionSupported(nextX,player.y,player.z))) {
           player.x = nextX;
         }
 
         const nextZ = Math.max(0.6, Math.min(WORLD_Z - 0.6, player.z + player.vz * dt));
-        if (!collidesWithWorld(player.x, player.y, nextZ)) {
+        if (!collidesWithWorld(player.x, player.y, nextZ) && !(crouching && player.onGround && !expansionSupported(player.x,player.y,nextZ))) {
           player.z = nextZ;
         }
 
@@ -1944,7 +1949,7 @@
 
         while (dist <= maxDist) {
           const id = getBlock(x, y, z);
-          if (id !== BLOCK.AIR && id !== BLOCK.WATER) {
+          if (id !== BLOCK.AIR) {
             return { x, y, z, nx, ny, nz, blockId: id };
           }
           if (tMaxX < tMaxY && tMaxX < tMaxZ) {
@@ -2627,11 +2632,11 @@
           btn.setAttribute('role', 'radio');
           btn.setAttribute('aria-checked', index === selectedSlot ? 'true' : 'false');
           btn.setAttribute('aria-label', info.name);
-          btn.title = `${index === 9 ? 0 : index + 1}: ${info.name}`;
+          btn.title = `${index < 10 ? (index === 9 ? 0 : index + 1) + ': ' : ''}${info.name}`;
 
           const keyLabel = document.createElement('span');
           keyLabel.className = 'slot-key';
-          keyLabel.textContent = index === 9 ? '0' : String(index + 1);
+          keyLabel.textContent = index < 10 ? (index === 9 ? '0' : String(index + 1)) : '';
 
           const iconCanvas = document.createElement('canvas');
           iconCanvas.width = 16;
@@ -2967,7 +2972,8 @@
           const raw = localStorage.getItem(SAVE_KEY);
           if (!raw) return false;
           const data = JSON.parse(raw);
-          if (!data || !Array.isArray(data.rle)) return false;
+          expansionValidate(data);
+          fireAges.clear();crouchToggle=false;
 
           currentBiome = data.biome || 'hills';
           currentSeed = data.seed || 1337;
@@ -3466,6 +3472,8 @@
         lastFrameTime = now;
 
         updateSkyAndClouds(dt);
+        expansionSky();
+        expansionFire(dt);
         updateParticles(dt);
         updateAmbientFireflies(dt);
         updateMobs(dt, now * 0.001);
@@ -3586,6 +3594,7 @@
           initThreeScene();
           buildHotbarUI();
           updateHandBlockVisual();
+          expansionUI();
           setupEventListeners();
           updateSavedButtonVisibility();
           generateWorld('hills', 2026);
@@ -3594,6 +3603,155 @@
         } catch (err) {
           console.error('Errore avvio EneaCraft:', err);
         }
+      }
+
+
+      // EneaCraft expansion v4. Existing block IDs and v2 saves stay compatible.
+      const expansionBiomes = ['hills','islands','flat','moon','alien','saturn','mars'];
+      const furnitureLegs = [[.1,0,.1,.12,.5,.12],[.78,0,.1,.12,.5,.12],[.1,0,.78,.12,.5,.12],[.78,0,.78,.12,.5,.12]];
+      const expansionBlocks = [
+        ['MARBLE','Marmo',0xe8e8ed,TILE.STONE],
+        ['OBSIDIAN','Ossidiana',0x342540,TILE.BEDROCK],
+        ['MOON_ROCK','Regolite lunare',0xb7bdca,TILE.STONE],
+        ['ALIEN_MOSS','Muschio alieno',0x9c49dc,TILE.LEAVES],
+        ['RING_ICE','Ghiaccio degli anelli',0xa3e8fa,TILE.GLASS],
+        ['RED_ROCK','Roccia marziana',0xb34e31,TILE.BRICK],
+        ['CHAIR','Sedia',0xb88a59,TILE.PLANKS, [...furnitureLegs,[.05,.48,.05,.9,.13,.9],[.05,.61,.8,.9,.37,.15]]],
+        ['TABLE','Tavolo',0xd1a678,TILE.PLANKS,[...furnitureLegs,[0,.5,0,1,.15,1]]],
+        ['BED','Letto',0x649bdf,TILE.GLASS,[[.05,.1,.05,.9,.25,.9],[.05,.35,.05,.9,.12,.6],[.1,.35,.7,.8,.15,.25]]],
+        ['SOFA','Divano',0xce6d9d,TILE.GLASS,[[.08,.12,.08,.84,.35,.84],[.08,.47,.77,.84,.4,.15],[0,.3,0,.15,.4,1],[.85,.3,0,.15,.4,1]]],
+        ['BOOKCASE','Libreria',0xaa8255,TILE.PLANKS,[[0,0,0,.12,1,1],[.88,0,0,.12,1,1],[0,0,.88,1,1,.12],[0,0,0,1,.12,1],[0,.46,0,1,.1,1],[0,.9,0,1,.1,1],[.2,.12,.2,.17,.34,.6],[.48,.56,.2,.18,.34,.6]]],
+        ['LAMP','Lampada',0xffe786,TILE.GOLD,[[.2,0,.2,.6,.1,.6],[.45,.1,.45,.1,.55,.1],[.2,.65,.2,.6,.3,.6]]],
+        ['FIRE','Fuoco',0xff7926,TILE.GOLD,[[.3,0,.1,.4,.85,.8],[.1,0,.3,.8,.65,.4]]]
+      ];
+      expansionBlocks.forEach(([key,name,color,tile,boxes],i) => {
+        const id = 15+i; BLOCK[key] = id;
+        BLOCK_INFO[id] = {name, color, solid:key!=='FIRE', transparent:!!boxes || key==='RING_ICE', breakable:true, top:tile,bottom:tile,side:tile,sound:boxes?'wood':'stone',boxes,tint:new THREE.Color(color)};
+        HOTBAR_BLOCKS.push(id);
+      });
+      HOTBAR_BLOCKS.push(BLOCK.WATER,BLOCK.GOLD,BLOCK.BLOSSOM);
+      BLOCK_INFO[BLOCK.WATER].breakable = true;
+      let crouchToggle = false, crouching = false, fireClock = 0;
+      const fireAges = new Map();
+      function expansionCrouch() {
+        const requested = !player.flying && (crouchToggle || keys.ShiftLeft || keys.ShiftRight || keys.KeyC);
+        if (requested) { player.height=1.1; player.eyeHeight=.94; crouching=true; }
+        else {
+          player.height=1.72;
+          if (collidesWithWorld(player.x,player.y,player.z)) {player.height=1.1;player.eyeHeight=.94;crouching=true;}
+          else {player.eyeHeight=1.54;crouching=false;}
+        }
+        document.querySelectorAll('[data-crouch]').forEach(b=>b.setAttribute('aria-pressed',String(crouching)));
+      }
+      function expansionSupported(x,y,z) {
+        return [-.25,.25].some(dx=>[-.25,.25].some(dz=>BLOCK_INFO[getBlock(Math.floor(x+dx),Math.floor(y-.08),Math.floor(z+dz))].solid));
+      }
+      function expansionTerrain() {
+        fireAges.clear(); crouchToggle=false; player.height=1.72;player.eyeHeight=1.54;
+        if (!['moon','alien','saturn','mars'].includes(currentBiome)) return;
+        worldData.fill(BLOCK.AIR);
+        for(let x=0;x<WORLD_X;x++) for(let z=0;z<WORLD_Z;z++) {
+          let h=8+Math.floor(smoothNoise(x,z,8,currentSeed)*5);
+          if(currentBiome==='moon') h-=Math.floor(Math.max(0,1-Math.hypot((x%15)-7,(z%15)-7)/5)*3);
+          if(currentBiome==='saturn') h=8+Math.floor(smoothNoise(x,z,14,currentSeed)*3);
+          const material=currentBiome==='moon'?BLOCK.MOON_ROCK:currentBiome==='alien'?BLOCK.ALIEN_MOSS:currentBiome==='mars'?BLOCK.RED_ROCK:BLOCK.RING_ICE;
+          setBlockRaw(x,0,z,BLOCK.BEDROCK);
+          for(let y=1;y<=h;y++) setBlockRaw(x,y,z,material);
+          if(currentBiome==='alien' && x%9===2 && z%9===2) {
+            for(let y=h+1;y<h+4;y++) setBlockRaw(x,y,z,BLOCK.OBSIDIAN);
+            setBlockRaw(x,h+4,z,BLOCK.STAR_BLOCK);
+          }
+        }
+      }
+      let ringPlanet;
+      function expansionSky() {
+        const space=['moon','alien','saturn','mars'].includes(currentBiome);
+        cloudGroup.visible=!space;
+        if(!space) {if(ringPlanet) ringPlanet.visible=false;return;}
+        rainbowGroup.visible=false;starField.material.opacity=.95;
+        const colours={moon:0x060915,alien:0x331450,saturn:0x584735,mars:0x9b624b};
+        scene.background.setHex(colours[currentBiome]);scene.fog.color.copy(scene.background);
+        ambientLight.intensity=.8;
+        if(!ringPlanet) {
+          ringPlanet=new THREE.Group();
+          ringPlanet.add(new THREE.Mesh(new THREE.SphereGeometry(7,24,16),new THREE.MeshBasicMaterial({color:0xd9ba7e,fog:false})));
+          const ring=new THREE.Mesh(new THREE.RingGeometry(9,14,64),new THREE.MeshBasicMaterial({color:0xe6d7b4,side:THREE.DoubleSide,fog:false}));
+          ring.rotation.x=.45; ringPlanet.add(ring);ringPlanet.position.set(12,33,-29);scene.add(ringPlanet);
+        }
+        ringPlanet.visible=currentBiome==='saturn';
+        dom.timeBadge.textContent={moon:'Luna',alien:'Pianeta alieno',saturn:'Avamposto degli anelli',mars:'Marte'}[currentBiome];
+      }
+      function expansionFire(dt) {
+        if(!isPlaying||isPaused) return;
+        fireClock+=dt;if(fireClock<.5)return;fireClock=0;
+        const pending=new Map(), seen=new Set();
+        const burnable=new Set([BLOCK.WOOD,BLOCK.PLANKS,BLOCK.LEAVES,BLOCK.BLOSSOM,BLOCK.CHAIR,BLOCK.TABLE,BLOCK.SOFA,BLOCK.BED,BLOCK.BOOKCASE]);
+        for(let y=1;y<WORLD_Y;y++)for(let z=0;z<WORLD_Z;z++)for(let x=0;x<WORLD_X;x++) {
+          const idx=worldIndex(x,y,z); if(worldData[idx]!==BLOCK.FIRE)continue;
+          seen.add(idx);const age=(fireAges.get(idx)||0)+1;fireAges.set(idx,age);
+          const neighbors=FACES.map(f=>[x+f.dir[0],y+f.dir[1],z+f.dir[2]]).filter(p=>inBounds(...p));
+          if(neighbors.some(p=>getBlock(...p)===BLOCK.WATER)||age>12){pending.set(idx,BLOCK.AIR);continue;}
+          if(age%3===0 && pending.size<128) for(const p of neighbors) if(burnable.has(getBlock(...p))) pending.set(worldIndex(...p),BLOCK.FIRE);
+        }
+        for(const idx of fireAges.keys())if(!seen.has(idx))fireAges.delete(idx);
+        if(pending.size){pending.forEach((id,idx)=>{worldData[idx]=id;if(id!==BLOCK.FIRE)fireAges.delete(idx);});rebuildAllChunks();}
+      }
+      function expansionPayload() {
+        return {format:'EneaCraft',version:2,biome:currentBiome,seed:currentSeed,timeOfDay,blocksPlacedCount,blocksMinedCount,cuddlesCount,player:{x:player.x,y:player.y,z:player.z,yaw:player.yaw,pitch:player.pitch,flying:player.flying},rle:encodeRLE(worldData)};
+      }
+      function expansionValidate(d) {
+        if(!d || d.version!==2 || (d.format && d.format!=='EneaCraft') || !expansionBiomes.includes(d.biome) || !Array.isArray(d.rle) || d.rle.length%2 || d.rle.length>worldData.length*2) throw Error('Formato non valido');
+        let count=0;
+        for(let i=0;i<d.rle.length;i+=2){if(!Number.isInteger(d.rle[i])||!BLOCK_INFO[d.rle[i]]||!Number.isInteger(d.rle[i+1])||d.rle[i+1]<1||d.rle[i+1]>65535)throw Error('Blocchi non validi');count+=d.rle[i+1];}
+        if(count!==worldData.length)throw Error('Dimensione mondo non valida');
+        const p=d.player;if(!p||!['x','y','z','yaw','pitch'].every(k=>Number.isFinite(p[k]))||p.x<.32||p.x>WORLD_X-.32||p.z<.32||p.z>WORLD_Z-.32||p.y<0||p.y>WORLD_Y+9||Math.abs(p.pitch)>1.58)throw Error('Posizione non valida');
+        if(!Number.isInteger(d.seed)||d.seed<0||d.seed>4294967295||!Number.isFinite(d.timeOfDay)||d.timeOfDay<0||d.timeOfDay>=1)throw Error('Ambiente non valido');
+        for(const k of ['blocksPlacedCount','blocksMinedCount','cuddlesCount']) if(d[k]!==undefined&&(!Number.isSafeInteger(d[k])||d[k]<0))throw Error('Statistiche non valide');
+        return d;
+      }
+      function expansionUI() {
+        const button=(parent,text,action,cls='hud-btn')=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.addEventListener('click',e=>{e.stopPropagation();action();});parent.append(b);return b;};
+        const worlds=document.querySelector('.world-selector');
+        for(const [biome,label] of [['moon','Luna'],['alien','Pianeta alieno'],['saturn','Saturno: anelli'],['mars','Marte']]) {
+          const b=button(worlds,label,()=>{},'world-option');b.dataset.biome=biome;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
+          if(biome==='saturn')b.title='Avamposto immaginario sui ghiacci degli anelli, non una superficie solida del pianeta';
+        }
+        const toggle=()=>{if(isPlaying&&!isPaused)crouchToggle=!crouchToggle;};
+        for(const parent of [dom.btnFly.parentElement,document.getElementById('touch-actions')]){
+          const b=button(parent,'Accovacciati',toggle,parent.id==='touch-actions'?'touch-btn touch-btn-down':'hud-btn');b.dataset.crouch='';b.setAttribute('aria-pressed','false');b.title='Accovacciati: tieni premuto C o Shift, oppure usa questo interruttore';
+        }
+        const picker=document.createElement('input');picker.type='file';picker.accept='.json,.eneacraft,application/json';picker.hidden=true;document.body.append(picker);
+        const importWorld=()=>{exitPointerLockSafe();if(isPlaying&&!isPaused)openPauseMenu();picker.click();};
+        picker.addEventListener('change',async()=>{
+          const file=picker.files[0];if(!file)return;
+          try{
+            if(file.size>2*1024*1024)throw Error('File troppo grande (massimo 2 MB)');
+            const d=expansionValidate(JSON.parse(await file.text()));
+            if(isPlaying&&!saveWorldToStorage(true))throw Error('Impossibile creare il backup locale del mondo attuale');
+            const next=new Uint8Array(worldData.length);decodeRLE(d.rle,next);worldData=next;
+            currentBiome=d.biome;currentSeed=d.seed;timeOfDay=d.timeOfDay;
+            blocksPlacedCount=d.blocksPlacedCount||0;blocksMinedCount=d.blocksMinedCount||0;cuddlesCount=d.cuddlesCount||0;
+            for(const k of ['x','y','z','yaw','pitch'])player[k]=d.player[k];player.flying=!!d.player.flying;Object.assign(player,{vx:0,vy:0,vz:0,height:1.72,eyeHeight:1.54});crouchToggle=false;fireAges.clear();
+            rebuildAllChunks();spawnCuteMobs();syncFlyUI();enterGameUI();openPauseMenu();
+            dom.hudCuddles.textContent=String(cuddlesCount)+' Coccole';
+            showToast('Mondo importato. Il mondo precedente resta nel backup del browser.');
+          }catch(err){showToast('Caricamento annullato: '+err.message);}finally{picker.value='';}
+        });
+        const exportWorld=()=>{
+          if(!isPlaying)return;openPauseMenu();
+          const url=URL.createObjectURL(new Blob([JSON.stringify(expansionPayload())],{type:'application/json'}));
+          const a=document.createElement('a');a.href=url;a.download='EneaCraft-'+currentBiome+'-'+Date.now()+'.eneacraft.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);showToast('Salvataggio esportato: condividi il file e usa Carica file.');
+        };
+        button(dom.btnFly.parentElement,'Salva file',exportWorld);
+        button(dom.btnFly.parentElement,'Carica file',importWorld);
+        for(const screen of [dom.startScreen,dom.pauseScreen]){
+          const stack=screen.querySelector('.mc-btn-stack');
+          if(screen===dom.pauseScreen)button(stack,'Salva file da condividere',exportWorld,'mc-btn mc-btn-gold');
+          button(stack,'Carica file (sostituisce il mondo attuale)',importWorld,'mc-btn mc-btn-secondary');
+        }
+        const help=document.createElement('p');help.textContent='C / Shift: accovacciati. Scorri la barra per tutti i materiali e mobili. Acqua ferma: spegne il fuoco. I mobili occupano una cella di collisione. Salva file per condividere; Carica file per ripristinare.';dom.pauseScreen.querySelector('.menu-card').append(help);
+        window.addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);touchInput.jumpHeld=false;touchInput.downHeld=false;touchInput.moveX=touchInput.moveY=0;});
+        const style=document.createElement('style');style.textContent='.world-selector{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.hud-btn{min-height:44px}.hotbar-slot{flex-shrink:0}#touch-actions [data-crouch]{grid-column:1 / -1;width:100%;height:48px}#hud-top>.hud-chip-group{max-width:55%}button:focus-visible{outline:3px solid #78350f;outline-offset:3px}';document.head.append(style);
       }
 
       window.onload = initGame;
