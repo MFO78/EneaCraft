@@ -1,0 +1,77 @@
+name: Expand EneaCraft with verified source patch
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/expand-game.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-expansion
+  cancel-in-progress: false
+jobs:
+  patch-test-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply exact reviewed patch with guarded anchors
+        run: |
+          python3 - <<'PY'
+          import base64, zlib, hashlib
+          from pathlib import Path
+          data=zlib.decompress(base64.b64decode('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'))
+          assert hashlib.sha256(data).hexdigest()=='5226a071150b470ad52c0f9a270df6bfab066981b63d5e0bc58747f12b112416'
+          Path('/tmp/expand_game.py').write_bytes(data)
+          exec(compile(data,'expand_game.py','exec'))
+          PY
+          for file in /tmp/eneacraft-inline-*.js; do node --check "$file"; done
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Browser smoke tests and portable save round trip
+        run: |
+          python3 - <<'PY'
+          import json,subprocess,time
+          from playwright.sync_api import sync_playwright
+          server=subprocess.Popen(['python3','-m','http.server','8080'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser=pw.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+                  page=browser.new_page(accept_downloads=True)
+                  errors=[]
+                  page.on('pageerror',lambda err:errors.append(str(err)))
+                  for biome in ['flat','moon','alien','saturn','mars']:
+                      page.goto('http://localhost:8080',wait_until='networkidle')
+                      page.wait_for_function("document.querySelectorAll('#hotbar button').length===26")
+                      page.locator('[data-biome='+biome+']').click()
+                      page.locator('#btn-start-new').click()
+                      page.wait_for_timeout(600)
+                      page.evaluate('document.exitPointerLock && document.exitPointerLock()')
+                      assert page.locator('#hud-top').is_visible()
+                      crouch=page.locator('[data-crouch]').first
+                      crouch.click()
+                      page.wait_for_function("document.querySelector('[data-crouch]').getAttribute('aria-pressed')==='true'")
+                      crouch.click()
+                      page.wait_for_timeout(150)
+                      with page.expect_download() as downloaded:
+                          page.get_by_role('button',name='Salva file',exact=True).click()
+                      data=json.load(open(downloaded.value.path()))
+                      assert data['biome']==biome and data['version']==2
+                      assert sum(data['rle'][1::2])==48*24*48
+                      page.locator('input[type=file]').set_input_files(downloaded.value.path())
+                      page.wait_for_timeout(600)
+                      assert page.locator('#pause-screen').is_visible()
+                  assert not errors,errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit tested game changes directly to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Expand EneaCraft: blocks, furniture, fire, crouch, planets and portable saves"
+          git push origin HEAD:main
