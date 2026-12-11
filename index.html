@@ -1700,7 +1700,8 @@
                   target.uv.push(uvList[c][0], uvList[c][1]);
                   const ao = info.transparent ? 1.0 : computeVertexAO(x, y, z, face.dir, corner);
                   const shadeVal = face.shade * ao;
-                  const tint=info.tint;
+                  const partHex=shape[6];
+                  const tint=partHex!==undefined?new THREE.Color(partHex):info.tint;
                   target.col.push(shadeVal*(tint?tint.r:1),shadeVal*(tint?tint.g:1),shadeVal*(tint?tint.b:1));
                 }
 
@@ -3592,7 +3593,9 @@
           // Crea texture, scena 3D, hotbar e mondo panoramico di sfondo
           createProceduralAtlas();
           initThreeScene();
+          upgradeFurnitureAndIcons();
           buildHotbarUI();
+          paintCustomHotbarIcons();
           updateHandBlockVisual();
           expansionUI();
           setupEventListeners();
@@ -3752,6 +3755,139 @@
         const help=document.createElement('p');help.textContent='C / Shift: accovacciati. Scorri la barra per tutti i materiali e mobili. Acqua ferma: spegne il fuoco. I mobili occupano una cella di collisione. Salva file per condividere; Carica file per ripristinare.';dom.pauseScreen.querySelector('.menu-card').append(help);
         window.addEventListener('blur',()=>{Object.keys(keys).forEach(k=>keys[k]=false);touchInput.jumpHeld=false;touchInput.downHeld=false;touchInput.moveX=touchInput.moveY=0;});
         const style=document.createElement('style');style.textContent='.world-selector{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}.hud-btn{min-height:44px}.hotbar-slot{flex-shrink:0}#touch-actions [data-crouch]{grid-column:1 / -1;width:100%;height:48px}#hud-top>.hud-chip-group{max-width:55%}button:focus-visible{outline:3px solid #78350f;outline-offset:3px}';document.head.append(style);
+      }
+
+
+      // EneaCraft furniture & icon upgrade v6
+      function upgradeFurnitureAndIcons() {
+        const setBoxes = (id, boxes, solid, transparent, tile) => {
+          const info = BLOCK_INFO[id];
+          if (!info) return;
+          info.boxes = boxes;
+          info.solid = solid;
+          info.transparent = transparent;
+          info.top = info.bottom = info.side = tile;
+          info.tint = null;
+        };
+        // Each box: [x, y, z, w, h, d, hexColor]
+        const W_DARK = 0x7c4f2b, W_MID = 0xb8844f, W_LIGHT = 0xd8a86e;
+        setBoxes(BLOCK.CHAIR, [
+          [.12, 0, .12, .12, .46, .12, W_DARK],
+          [.76, 0, .12, .12, .46, .12, W_DARK],
+          [.12, 0, .76, .12, .46, .12, W_DARK],
+          [.76, 0, .76, .12, .46, .12, W_DARK],
+          [.08, .44, .08, .84, .12, .84, W_MID],
+          [.08, .56, .76, .12, .42, .12, W_DARK],
+          [.80, .56, .76, .12, .42, .12, W_DARK],
+          [.20, .72, .77, .60, .20, .10, W_LIGHT]
+        ], true, false, TILE.PLANKS);
+
+        setBoxes(BLOCK.TABLE, [
+          [.08, 0, .08, .14, .74, .14, W_DARK],
+          [.78, 0, .08, .14, .74, .14, W_DARK],
+          [.08, 0, .78, .14, .74, .14, W_DARK],
+          [.78, 0, .78, .14, .74, .14, W_DARK],
+          [0, .74, 0, 1, .14, 1, W_LIGHT],
+          [.04, .66, .04, .92, .08, .92, W_MID]
+        ], true, false, TILE.PLANKS);
+
+        setBoxes(BLOCK.BED, [
+          [.04, 0, .04, .12, .20, .12, W_DARK],
+          [.84, 0, .04, .12, .20, .12, W_DARK],
+          [.04, 0, .84, .12, .20, .12, W_DARK],
+          [.84, 0, .84, .12, .20, .12, W_DARK],
+          [.04, .18, .04, .92, .16, .92, W_MID],
+          [.04, .34, .82, .92, .42, .14, W_DARK],
+          [.08, .34, .08, .84, .18, .74, 0x3b82f6],
+          [.14, .50, .56, .72, .14, .24, 0xffffff]
+        ], true, false, TILE.STONE);
+
+        setBoxes(BLOCK.SOFA, [
+          [.06, 0, .08, .12, .16, .12, W_DARK],
+          [.82, 0, .08, .12, .16, .12, W_DARK],
+          [.06, 0, .80, .12, .16, .12, W_DARK],
+          [.82, 0, .80, .12, .16, .12, W_DARK],
+          [.04, .16, .08, .92, .30, .84, 0xe11d48],
+          [.14, .44, .12, .34, .10, .66, 0xfb7185],
+          [.52, .44, .12, .34, .10, .66, 0xfb7185],
+          [.04, .46, .74, .92, .44, .18, 0xbe123c],
+          [0, .28, .06, .16, .42, .86, 0xbe123c],
+          [.84, .28, .06, .16, .42, .86, 0xbe123c]
+        ], true, false, TILE.STONE);
+
+        setBoxes(BLOCK.BOOKCASE, [
+          [0, 0, 0, .12, 1, 1, W_DARK],
+          [.88, 0, 0, .12, 1, 1, W_DARK],
+          [0, 0, .86, 1, 1, .14, W_DARK],
+          [0, 0, 0, 1, .10, 1, W_MID],
+          [0, .46, 0, 1, .08, 1, W_MID],
+          [0, .90, 0, 1, .10, 1, W_MID],
+          [.14, .10, .18, .16, .34, .64, 0xef4444],
+          [.32, .10, .20, .16, .30, .62, 0x3b82f6],
+          [.50, .10, .16, .16, .35, .66, 0x22c55e],
+          [.68, .10, .22, .16, .28, .60, 0xf59e0b],
+          [.16, .54, .18, .18, .34, .64, 0x8b5cf6],
+          [.38, .54, .20, .16, .32, .62, 0xec4899],
+          [.58, .54, .16, .22, .34, .66, 0x06b6d4]
+        ], true, false, TILE.STONE);
+
+        setBoxes(BLOCK.LAMP, [
+          [.24, 0, .24, .52, .10, .52, 0x475569],
+          [.44, .10, .44, .12, .48, .12, 0x94a3b8],
+          [.20, .56, .20, .60, .36, .60, 0xfef08a],
+          [.26, .62, .26, .48, .24, .48, 0xfacc15]
+        ], true, false, TILE.STONE);
+
+        setBoxes(BLOCK.FIRE, [
+          [.28, 0, .28, .44, .75, .44, 0xff6b00],
+          [.18, 0, .38, .64, .52, .24, 0xff9f1c],
+          [.38, 0, .18, .24, .58, .64, 0xffbf00],
+          [.36, .18, .36, .28, .72, .28, 0xfff3b0]
+        ], false, true, TILE.GOLD);
+      }
+
+      function paintCustomHotbarIcons() {
+        const slots = dom.hotbar ? dom.hotbar.querySelectorAll('.hotbar-slot') : [];
+        slots.forEach((slot, idx) => {
+          const id = HOTBAR_BLOCKS[idx];
+          const canvas = slot.querySelector('canvas');
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+          if (id === BLOCK.CHAIR) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(3, 2, 2, 13, '#7c4f2b'); r(11, 2, 2, 6, '#7c4f2b');
+            r(5, 3, 6, 3, '#d8a86e'); r(3, 8, 10, 2, '#b8844f');
+            r(11, 10, 2, 5, '#7c4f2b');
+          } else if (id === BLOCK.TABLE) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(1, 4, 14, 3, '#d8a86e'); r(2, 7, 12, 1, '#b8844f');
+            r(2, 8, 2, 7, '#7c4f2b'); r(12, 8, 2, 7, '#7c4f2b');
+          } else if (id === BLOCK.BED) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(1, 5, 2, 9, '#7c4f2b'); r(13, 8, 2, 6, '#7c4f2b');
+            r(1, 10, 14, 2, '#b8844f'); r(3, 6, 4, 3, '#ffffff');
+            r(7, 7, 7, 3, '#3b82f6'); r(3, 9, 11, 1, '#60a5fa');
+          } else if (id === BLOCK.SOFA) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(2, 4, 12, 5, '#be123c'); r(1, 7, 2, 6, '#9f1239');
+            r(13, 7, 2, 6, '#9f1239'); r(3, 8, 10, 4, '#fb7185');
+            r(2, 13, 2, 2, '#7c4f2b'); r(12, 13, 2, 2, '#7c4f2b');
+          } else if (id === BLOCK.BOOKCASE) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(1, 1, 14, 14, '#7c4f2b'); r(2, 2, 12, 5, '#451a03'); r(2, 9, 12, 5, '#451a03');
+            r(3, 3, 2, 4, '#ef4444'); r(6, 2, 2, 5, '#3b82f6'); r(9, 3, 2, 4, '#22c55e'); r(12, 3, 2, 4, '#f59e0b');
+            r(3, 10, 3, 4, '#8b5cf6'); r(7, 9, 2, 5, '#ec4899'); r(10, 10, 3, 4, '#06b6d4');
+          } else if (id === BLOCK.LAMP) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(4, 2, 8, 6, '#fde047'); r(5, 3, 6, 4, '#fef08a');
+            r(7, 8, 2, 5, '#94a3b8'); r(4, 13, 8, 2, '#475569');
+          } else if (id === BLOCK.FIRE) {
+            ctx.clearRect(0, 0, 16, 16);
+            r(4, 7, 8, 7, '#ea580c'); r(5, 4, 6, 9, '#f97316');
+            r(6, 2, 4, 9, '#facc15'); r(7, 7, 2, 5, '#fef9c3');
+          }
+        });
       }
 
       window.onload = initGame;
