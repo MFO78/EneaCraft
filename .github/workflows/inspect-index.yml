@@ -1,0 +1,48 @@
+name: Export index.html chunks for safe inspection
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-index.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export-chunks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Split index.html into readable chunks
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('index.html').read_text(encoding='utf-8').splitlines(keepends=True)
+          out = Path('/tmp/chunks')
+          out.mkdir(parents=True, exist_ok=True)
+          buf, size, idx = [], 0, 1
+          for line in lines:
+              if buf and size + len(line) > 14000:
+                  (out / f'part_{idx:02d}.txt').write_text(''.join(buf), encoding='utf-8')
+                  buf, size, idx = [], 0, idx + 1
+              buf.append(line)
+              size += len(line)
+          if buf:
+              (out / f'part_{idx:02d}.txt').write_text(''.join(buf), encoding='utf-8')
+          PY
+
+      - name: Push chunks to temporary branch tmp/inspect-index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan tmp/inspect-index
+          git rm -rf . > /dev/null 2>&1 || true
+          mkdir -p chunks
+          cp /tmp/chunks/part_*.txt chunks/
+          git add chunks
+          git commit -m "Export index.html chunks for inspection"
+          git push -f origin tmp/inspect-index
