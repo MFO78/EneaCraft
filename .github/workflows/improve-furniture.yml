@@ -1,0 +1,61 @@
+name: Upgrade EneaCraft furniture meshes and hotbar icons
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/improve-furniture.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-furniture
+  cancel-in-progress: false
+jobs:
+  upgrade-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply furniture and icon upgrade
+        run: |
+          python3 - <<'PY'
+          import base64, zlib, hashlib
+          data = zlib.decompress(base64.b64decode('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'))
+          assert hashlib.sha256(data).hexdigest() == '7cfee6bd0710eb825c82c98e5cb8eb4827bce588d53d9d206dbec4c85178a715'
+          exec(compile(data, 'upgrade_furniture.py', 'exec'))
+          PY
+          for f in /tmp/eneacraft-v6-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify furniture icons and rendering
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  page.goto('http://localhost:8080', wait_until='networkidle')
+                  page.wait_for_function("document.querySelectorAll('#hotbar button').length===26")
+                  urls = page.evaluate("Array.from(document.querySelectorAll('#hotbar canvas')).slice(16, 23).map(c => c.toDataURL())")
+                  assert len(set(urls)) == 7, f"Expected 7 distinct furniture/fire icons, got {len(set(urls))}"
+                  page.locator('[data-biome=flat]').click()
+                  page.locator('#btn-start-new').click()
+                  page.wait_for_timeout(500)
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push furniture upgrade
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Improve furniture 3D models and custom hotbar icons"
+          git push origin HEAD:main
