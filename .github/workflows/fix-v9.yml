@@ -1,0 +1,62 @@
+name: Add Grave Digger world theme and Exit Without Saving button
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fix-v9.yml'
+      - 'scripts/fix_v9.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v9
+  cancel-in-progress: false
+jobs:
+  fix-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v9 fixes
+        run: |
+          python3 scripts/fix_v9.py
+          for f in /tmp/eneacraft-v9-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify Grave Digger world and Exit Without Saving
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  page.goto('http://localhost:8080', wait_until='networkidle')
+                  assert 'Grave Digger' in page.locator('[data-biome=cave]').inner_text()
+                  page.locator('[data-biome=cave]').click()
+                  page.locator('#btn-start-new').click()
+                  page.wait_for_timeout(500)
+                  page.evaluate('document.exitPointerLock && document.exitPointerLock()')
+                  page.locator('#btn-pause').click()
+                  page.locator('#btn-back-title').click()
+                  assert page.locator('#confirm-exit-nosave').is_visible()
+                  page.locator('#confirm-exit-nosave').click()
+                  assert page.locator('#start-screen').is_visible()
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push v9 fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Grave Digger world theme and Exit Without Saving option"
+          git push origin HEAD:main
