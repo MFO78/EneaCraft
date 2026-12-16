@@ -1,0 +1,56 @@
+name: Add Terra Perduta underground world with pyramids and dinosaurs
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/add-lostworld-v11.yml'
+      - 'scripts/add_lostworld_v11.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v11
+  cancel-in-progress: false
+jobs:
+  add-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v11 Terra Perduta patch
+        run: |
+          python3 scripts/add_lostworld_v11.py
+          for f in /tmp/eneacraft-v11-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify Terra Perduta world loads cleanly
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  page.goto('http://localhost:8080', wait_until='networkidle')
+                  assert page.locator('[data-biome=lostworld] .ico').is_visible()
+                  page.locator('[data-biome=lostworld]').click()
+                  page.locator('#btn-start-new').click()
+                  page.wait_for_timeout(600)
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push v11 Terra Perduta
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Add Terra Perduta underground world with pyramids, mountains, and normal + huge dinosaurs"
+          git push origin HEAD:main
