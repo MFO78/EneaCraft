@@ -2392,6 +2392,7 @@
 
       function spawnCuteMobs() {
         clearMobs();
+        if (currentBiome === 'underwater') return;
         const speciesList = [
           'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick',
           'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick'
@@ -3963,40 +3964,95 @@
         }
       }
 
+      // EneaCraft fix v8: Skeleton fossil model + 1 every 20 underground blocks
+      let undergroundMinedCount = 0;
+
       function spawnFossilAlly(x, y, z) {
         const group = new THREE.Group();
-        const boneMat = new THREE.MeshLambertMaterial({ color: 0xf5f5dc });
-        const ribMat = new THREE.MeshLambertMaterial({ color: 0xd6d3c4 });
-        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const boneMat = new THREE.MeshLambertMaterial({ color: 0xf8f6ec });
+        const jointMat = new THREE.MeshLambertMaterial({ color: 0xd6d1c0 });
+        const socketMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
         const legs = [];
 
-        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.68), boneMat);
-        spine.position.set(0, 0.44, 0);
-        group.add(spine);
-        for (let r = -0.2; r <= 0.2; r += 0.2) {
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.08), ribMat);
-          rib.position.set(0, 0.40, r);
-          group.add(rib);
+        // Colonna vertebrale a vertebre separate
+        for (let vz = -0.32; vz <= 0.32; vz += 0.16) {
+          const vert = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.10), boneMat);
+          vert.position.set(0, 0.56, vz);
+          group.add(vert);
+          const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.06), jointMat);
+          ridge.position.set(0, 0.65, vz);
+          group.add(ridge);
         }
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), boneMat);
-        head.position.set(0, 0.68, 0.38);
-        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, 0.30), ribMat);
-        crest.position.set(0, 0.20, -0.04);
-        head.add(crest);
-        [-0.11, 0.11].forEach(ex => {
-          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
-          eye.position.set(ex, 0.04, 0.21);
-          head.add(eye);
-        });
-        group.add(head);
 
-        const tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.44), boneMat);
-        tailMesh.position.set(0, 0.44, -0.46);
+        // Gabbia toracica ad archi costali ben staccati
+        for (let rz = -0.16; rz <= 0.16; rz += 0.16) {
+          [-1, 1].forEach(side => {
+            const ribTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), boneMat);
+            ribTop.position.set(side * 0.13, 0.54, rz);
+            group.add(ribTop);
+            const ribSide = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), boneMat);
+            ribSide.position.set(side * 0.20, 0.43, rz);
+            group.add(ribSide);
+            const ribLow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.05), jointMat);
+            ribLow.position.set(side * 0.14, 0.33, rz);
+            group.add(ribLow);
+          });
+        }
+
+        // Collo osseo
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.10), boneMat);
+        neck.position.set(0, 0.66, 0.36);
+        neck.rotation.x = 0.35;
+        group.add(neck);
+
+        // Teschio scheletrico con orbite scure e denti
+        const skull = new THREE.Group();
+        skull.position.set(0, 0.80, 0.48);
+        const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.26), boneMat);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.22), boneMat);
+        snout.position.set(0, -0.02, 0.20);
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.20), jointMat);
+        jaw.position.set(0, -0.14, 0.16);
+        skull.add(cranium, snout, jaw);
+
+        [-0.08, 0.08].forEach(ex => {
+          const socket = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.04), socketMat);
+          socket.position.set(ex, 0.02, 0.13);
+          const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.05), glowMat);
+          pupil.position.set(ex, 0.02, 0.135);
+          skull.add(socket, pupil);
+        });
+        for (let tx = -0.07; tx <= 0.07; tx += 0.07) {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.03), boneMat);
+          tooth.position.set(tx, -0.09, 0.28);
+          skull.add(tooth);
+        }
+        group.add(skull);
+
+        // Coda a segmenti ossei
+        const tailMesh = new THREE.Group();
+        tailMesh.position.set(0, 0.54, -0.38);
+        for (let t = 0; t < 4; t++) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.08 - t * 0.012, 0.08 - t * 0.012, 0.12), t % 2 === 0 ? boneMat : jointMat);
+          seg.position.set(0, -t * 0.02, -t * 0.14);
+          tailMesh.add(seg);
+        }
         group.add(tailMesh);
 
-        [[-0.14, -0.20], [0.14, -0.20], [-0.14, 0.20], [0.14, 0.20]].forEach(([lx, lz]) => {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.11), boneMat);
-          leg.position.set(lx, 0.14, lz);
+        // Zampe scheletriche sottili con ginocchia
+        [[-0.16, -0.22], [0.16, -0.22], [-0.16, 0.20], [0.16, 0.20]].forEach(([lx, lz]) => {
+          const leg = new THREE.Group();
+          leg.position.set(lx, 0.36, lz);
+          const upper = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.18, 0.07), boneMat);
+          upper.position.y = -0.09;
+          const knee = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.09), jointMat);
+          knee.position.y = -0.18;
+          const lower = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), boneMat);
+          lower.position.y = -0.28;
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.14), jointMat);
+          foot.position.set(0, -0.35, 0.03);
+          leg.add(upper, knee, lower, foot);
           group.add(leg);
           legs.push(leg);
         });
@@ -4007,19 +4063,19 @@
         const ally = {
           species: 'fossil',
           isAlly: true,
-          label: 'Dino-Fossile Alleato 🦴',
-          cuteMsg: '🦴 Il tuo Dino-Fossile scodinzola felice e ti protegge! ✨',
+          label: 'Scheletro Fossile Alleato 🦴',
+          cuteMsg: '🦴 Il tuo Scheletro Fossile batte i denti felice e ti segue! ✨',
           group, legs, tailMesh,
           x: x + 0.5, y: y, z: z + 0.5,
           yaw: 0, speed: 3.1,
           walkTimer: 2, idleTimer: 0, moving: true,
           hopPhase: 0, happyBounce: 1.0,
-          radius: 0.62, height: 0.92
+          radius: 0.62, height: 0.96
         };
         mobs.push(ally);
         spawnCuddleBurst(ally.x, ally.y + 0.7, ally.z);
         SoundFX.pet('puppy');
-        showToast('🦴 Fossile scoperto! Un Dino-Fossile si anima e diventa tuo alleato!');
+        showToast('🦴 Fossile scoperto! Uno Scheletro Dino si anima e diventa tuo alleato!');
       }
 
       function updateFossilAllies(dt) {
@@ -4052,8 +4108,8 @@
         const underground = (currentBiome === 'cave') || (by <= 7);
         const diggable = new Set([BLOCK.STONE, BLOCK.DIRT, BLOCK.SAND, BLOCK.MARBLE, BLOCK.MOON_ROCK, BLOCK.RED_ROCK]);
         if (!underground || !diggable.has(blockId)) return;
-        const chance = currentBiome === 'cave' ? 0.28 : 0.16;
-        if (Math.random() < chance) {
+        undergroundMinedCount += 1;
+        if (undergroundMinedCount % 20 === 0) {
           spawnFossilAlly(bx, by, bz);
         }
       }
@@ -4166,10 +4222,10 @@
       function expansionUIV7() {
         const worlds = document.querySelector('.world-selector');
         if (!worlds) return;
-        for (const [biome, label] of [
-          ['underwater', 'Mondo Marino'],
-          ['cave', 'Grotte Profonde'],
-          ['noir', 'Mondo Noir']
+        for (const [biome, ico, label] of [
+          ['underwater', '🐠', 'Mondo Marino'],
+          ['cave', '⛏️', 'Grotte Profonde'],
+          ['noir', '🎬', 'Mondo Noir']
         ]) {
           const b = document.createElement('button');
           b.type = 'button';
@@ -4177,7 +4233,13 @@
           b.dataset.biome = biome;
           b.setAttribute('role', 'radio');
           b.setAttribute('aria-checked', 'false');
-          b.textContent = label;
+          const spIco = document.createElement('span');
+          spIco.className = 'ico';
+          spIco.setAttribute('aria-hidden', 'true');
+          spIco.textContent = ico;
+          const spLbl = document.createElement('span');
+          spLbl.textContent = label;
+          b.append(spIco, spLbl);
           worlds.append(b);
         }
       }
