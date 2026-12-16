@@ -1,0 +1,57 @@
+name: Fix underwater mobs, skeleton fossils (1/20), and world icons
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fix-v8.yml'
+      - 'scripts/fix_v8.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v8
+  cancel-in-progress: false
+jobs:
+  fix-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v8 fixes
+        run: |
+          python3 scripts/fix_v8.py
+          for f in /tmp/eneacraft-v8-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify world icons and underwater world
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  page.goto('http://localhost:8080', wait_until='networkidle')
+                  for b in ['underwater', 'cave', 'noir']:
+                      assert page.locator(f'[data-biome={b}] .ico').is_visible()
+                  page.locator('[data-biome=underwater]').click()
+                  page.locator('#btn-start-new').click()
+                  page.wait_for_timeout(500)
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push v8 fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html pwa-a11y.css sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Fix underwater fish-only mobs, skeleton fossil allies (1 per 20 blocks), and world icons"
+          git push origin HEAD:main
