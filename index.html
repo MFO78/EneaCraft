@@ -2432,6 +2432,12 @@
           }
 
           const distToPlayer = Math.hypot(player.x - m.x, player.z - m.z);
+          if (m.isAlly && !m.moving) {
+            m.legs.forEach((leg) => { leg.rotation.x = 0; });
+            m.group.position.set(m.x, m.y, m.z);
+            m.group.rotation.y = m.yaw;
+            continue;
+          }
           if (m.moving) {
             m.walkTimer -= dt;
             const nx = m.x + Math.sin(m.yaw) * m.speed * dt;
@@ -4096,21 +4102,34 @@
           const dx = player.x - m.x;
           const dz = player.z - m.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 2.6) {
-            m.moving = true;
-            m.walkTimer = 1.5;
-            m.yaw = Math.atan2(dx, dz);
-            const step = Math.min(dist - 2.2, m.speed * dt);
-            const nx = m.x + Math.sin(m.yaw) * step;
-            const nz = m.z + Math.cos(m.yaw) * step;
-            if (nx > 2 && nx < WORLD_X - 3 && nz > 2 && nz < WORLD_Z - 3) {
-              m.x = nx; m.z = nz;
-              const sy = findSurfaceY(nx, nz);
-              m.y += (sy - m.y) * Math.min(1, dt * 8);
+          if (dist > 2.8) {
+            const desiredYaw = Math.atan2(dx, dz);
+            const step = Math.min(dist - 2.4, m.speed * dt);
+            const nx = m.x + Math.sin(desiredYaw) * step;
+            const nz = m.z + Math.cos(desiredYaw) * step;
+            const ix = Math.floor(nx);
+            const iy = Math.floor(m.y);
+            const iz = Math.floor(nz);
+            const feetClear = !BLOCK_INFO[getBlock(ix, iy, iz)].solid;
+            const headClear = !BLOCK_INFO[getBlock(ix, iy + 1, iz)].solid;
+            const groundBelow = BLOCK_INFO[getBlock(ix, iy - 1, iz)].solid;
+            if (nx > 2 && nx < WORLD_X - 3 && nz > 2 && nz < WORLD_Z - 3 && feetClear && headClear && groundBelow) {
+              m.moving = true;
+              m.walkTimer = 1.0;
+              m.idleTimer = 0;
+              m.yaw = desiredYaw;
+              m.x = nx;
+              m.z = nz;
+            } else {
+              // Nessuno spazio per muoversi: resta fermo senza tremare
+              m.moving = false;
+              m.walkTimer = 0;
+              m.idleTimer = 999;
             }
           } else {
             m.moving = false;
-            m.yaw = Math.atan2(dx, dz);
+            m.walkTimer = 0;
+            m.idleTimer = 999;
           }
         }
       }
@@ -4150,49 +4169,34 @@
           }
           spawnUnderwaterFish();
         } else if (currentBiome === 'cave') {
-          // EneaCraft fix v9: Grave Digger theme (gothic cemetery + diggable catacombs)
+          // EneaCraft fix v10: Gigantic subterranean cavern world under a surface floor
           worldData.fill(BLOCK.AIR);
+          const cx = WORLD_X / 2;
+          const cz = WORLD_Z / 2;
           for (let x = 0; x < WORLD_X; x++) {
             for (let z = 0; z < WORLD_Z; z++) {
               setBlockRaw(x, 0, z, BLOCK.BEDROCK);
-              const groundH = 8 + Math.floor(smoothNoise(x, z, 12, currentSeed) * 2);
-              for (let y = 1; y <= groundH; y++) {
-                const isCatacomb = (y >= 2 && y <= 5) && (smoothNoise(x, z, 6, currentSeed + 313) > 0.62);
-                if (isCatacomb) continue;
-                let b = BLOCK.STONE;
-                if (y === groundH) {
-                  const onPath = (Math.abs(x - WORLD_X / 2) <= 1) || (Math.abs(z - WORLD_Z / 2) <= 1);
-                  b = onPath ? BLOCK.STONE : BLOCK.DIRT;
-                } else if (y >= groundH - 2) {
-                  b = BLOCK.DIRT;
-                } else {
-                  const ore = hash2D(x * 11 + y, z * 17, currentSeed + 707);
-                  if (ore > 0.96) b = BLOCK.GOLD;
-                  else if (ore > 0.92) b = BLOCK.MARBLE;
-                }
-                setBlockRaw(x, y, z, b);
-              }
-              // Lapidi, tombe, lanterne e mura del cimitero
-              const onPath = (Math.abs(x - WORLD_X / 2) <= 2) || (Math.abs(z - WORLD_Z / 2) <= 2);
-              const isBorder = (x === 2 || x === WORLD_X - 3 || z === 2 || z === WORLD_Z - 3);
-              if (isBorder) {
-                setBlockRaw(x, groundH + 1, z, BLOCK.OBSIDIAN);
-                setBlockRaw(x, groundH + 2, z, (x + z) % 2 === 0 ? BLOCK.STONE : BLOCK.OBSIDIAN);
-              } else if (!onPath && x > 4 && x < WORLD_X - 5 && z > 4 && z < WORLD_Z - 5) {
-                if (x % 6 === 0 && z % 5 === 0) {
-                  // Lapide in marmo/pietra + tumulo davanti
-                  const headMat = ((x + z) % 2 === 0) ? BLOCK.MARBLE : BLOCK.STONE;
-                  setBlockRaw(x, groundH + 1, z, headMat);
-                  setBlockRaw(x, groundH + 2, z, headMat);
-                  setBlockRaw(x, groundH, z + 1, BLOCK.DIRT);
-                  if (hash2D(x, z, currentSeed + 88) > 0.72) {
-                    setBlockRaw(x + 1, groundH + 1, z, BLOCK.LAMP);
+              const floorH = 2 + Math.floor(smoothNoise(x, z, 14, currentSeed) * 3);
+              const roofStart = 18 + Math.floor(smoothNoise(x, z, 14, currentSeed + 91) * 2);
+              const isEdge = (x <= 1 || x >= WORLD_X - 2 || z <= 1 || z >= WORLD_Z - 2);
+              const pillarNoise = smoothNoise(x, z, 7, currentSeed + 202);
+              const isPillar = !isEdge && Math.hypot(x - cx, z - cz) > 8 && pillarNoise > 0.78;
+
+              for (let y = 1; y < WORLD_Y - 1; y++) {
+                // Strato superiore (pavimento/tetto del mondo sotterraneo) + pavimento inferiore + pilastri giganti
+                if (isEdge || y <= floorH || y >= roofStart || isPillar) {
+                  let b = BLOCK.STONE;
+                  if (y === WORLD_Y - 2 && !isEdge) {
+                    b = BLOCK.GRASS;
+                  } else if (y === WORLD_Y - 3 && !isEdge) {
+                    b = BLOCK.DIRT;
+                  } else {
+                    const ore = hash2D(x * 11 + y, z * 17, currentSeed + 707);
+                    if (ore > 0.965) b = BLOCK.GOLD;
+                    else if (ore > 0.935) b = BLOCK.STAR_BLOCK;
+                    else if (ore < 0.05) b = BLOCK.MARBLE;
                   }
-                } else if (x % 12 === 3 && z % 12 === 3) {
-                  // Albero spettrale di ossidiana
-                  for (let ty = 1; ty <= 4; ty++) setBlockRaw(x, groundH + ty, z, BLOCK.OBSIDIAN);
-                  setBlockRaw(x + 1, groundH + 4, z, BLOCK.OBSIDIAN);
-                  setBlockRaw(x - 1, groundH + 3, z, BLOCK.OBSIDIAN);
+                  setBlockRaw(x, y, z, b);
                 }
               }
             }
@@ -4242,11 +4246,11 @@
           cloudGroup.visible = false;
           rainbowGroup.visible = false;
           starField.material.opacity = 0;
-          scene.background.setHex(0x1b1528);
-          scene.fog.color.setHex(0x1b1528);
-          ambientLight.intensity = 0.62;
-          starField.material.opacity = 0.85;
-          dom.timeBadge.textContent = '🪦 Grave Digger';
+          scene.background.setHex(0x111827);
+          scene.fog.color.setHex(0x111827);
+          ambientLight.intensity = 0.74;
+          starField.material.opacity = 0;
+          dom.timeBadge.textContent = '⛏️ Grotte Profonde';
         } else if (currentBiome === 'noir') {
           cloudGroup.visible = true;
           rainbowGroup.visible = false;
@@ -4263,7 +4267,7 @@
         if (!worlds) return;
         for (const [biome, ico, label] of [
           ['underwater', '🐠', 'Mondo Marino'],
-          ['cave', '🪦', 'Grave Digger'],
+          ['cave', '⛏️', 'Grotte Profonde'],
           ['noir', '🎬', 'Mondo Noir']
         ]) {
           const b = document.createElement('button');
