@@ -1,0 +1,58 @@
+name: Upgrade Terra Perduta (80x40x80 multi-level), restore v7 cave, smooth fossils
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/upgrade-v12.yml'
+      - 'scripts/upgrade_v12.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v12
+  cancel-in-progress: false
+jobs:
+  upgrade-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v12 upgrade
+        run: |
+          python3 scripts/upgrade_v12.py
+          for f in /tmp/eneacraft-v12-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Smoke test Terra Perduta (80x40x80), Grotte Profonde, and Flat world
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  for biome in ['lostworld', 'cave', 'flat']:
+                      page.goto('http://localhost:8080', wait_until='networkidle')
+                      page.locator(f'[data-biome={biome}]').click()
+                      page.locator('#btn-start-new').click()
+                      page.wait_for_timeout(700)
+                      page.evaluate('document.exitPointerLock && document.exitPointerLock()')
+                      assert page.locator('#hud-top').is_visible()
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push v12 upgrade
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Make Terra Perduta huge (80x40x80 multi-level), restore original Grotte Profonde, refine fossil movement"
+          git push origin HEAD:main
