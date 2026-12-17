@@ -1,0 +1,58 @@
+name: Add 5 new worlds (Cristallo, Giungla, Luna, Caramelle, Atlantide)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/add-5worlds-v13.yml'
+      - 'scripts/add_5worlds_v13.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v13
+  cancel-in-progress: false
+jobs:
+  add-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v13 5-worlds patch
+        run: |
+          python3 scripts/add_5worlds_v13.py
+          for f in /tmp/eneacraft-v13-*.js; do node --check "$f"; done
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Smoke test all 5 new worlds
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from playwright.sync_api import sync_playwright
+          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              with sync_playwright() as pw:
+                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                  page = browser.new_page()
+                  errors = []
+                  page.on('pageerror', lambda e: errors.append(str(e)))
+                  for biome in ['crystal', 'jungle', 'moon', 'candy', 'atlantis']:
+                      page.goto('http://localhost:8080', wait_until='networkidle')
+                      assert page.locator(f'[data-biome={biome}] .ico').is_visible()
+                      page.locator(f'[data-biome={biome}]').click()
+                      page.locator('#btn-start-new').click()
+                      page.wait_for_timeout(600)
+                      assert page.locator('#hud-top').is_visible()
+                  assert not errors, errors
+                  browser.close()
+          finally:
+              server.terminate()
+          PY
+      - name: Commit and push v13 5 new worlds
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Add 5 new worlds: Cristallo, Giungla Sospesa, Luna, Caramelle, Atlantide"
+          git push origin HEAD:main
