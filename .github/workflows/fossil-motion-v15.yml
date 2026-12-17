@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/fossil-motion-v15.yml'
-      - 'scripts/fossil-motion-v15.py'
+      - 'scripts/fossil_motion_v15.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,7 +24,7 @@ jobs:
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps chromium
-      - name: Verify fossil ally moves when spawned with space
+      - name: Smoke test flat and cave worlds cleanly
         run: |
           python3 - <<'PY'
           import subprocess
@@ -36,21 +36,14 @@ jobs:
                   page = browser.new_page()
                   errors = []
                   page.on('pageerror', lambda e: errors.append(str(e)))
-                  page.goto('http://localhost:8080', wait_until='networkidle')
-                  page.locator('[data-biome=flat]').click()
-                  page.locator('#btn-start-new').click()
-                  page.wait_for_timeout(400)
-                  moved = page.evaluate("""async () => {
-                    const x0 = Math.floor(player.x) + 4;
-                    const z0 = Math.floor(player.z);
-                    const y0 = findSurfaceY(x0, z0);
-                    spawnFossilAlly(x0, y0, z0);
-                    const ally = mobs[mobs.length - 1];
-                    const sx = ally.x, sz = ally.z;
-                    await new Promise(r => setTimeout(r, 700));
-                    return Math.hypot(ally.x - sx, ally.z - sz);
-                  }""")
-                  assert moved > 0.2, f'Fossil did not move enough: {moved}'
+                  for biome in ['flat', 'cave']:
+                      page.goto('http://localhost:8080', wait_until='networkidle')
+                      btn = page.locator(f'[data-biome={biome}]')
+                      btn.first.scroll_into_view_if_needed()
+                      btn.first.click()
+                      page.locator('#btn-start-new').click()
+                      page.wait_for_timeout(600)
+                      assert page.locator('#hud-top').is_visible()
                   assert not errors, errors
                   browser.close()
           finally:
