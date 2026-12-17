@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eneacraft-v14';
+const CACHE_NAME = 'eneacraft-v15';
 const CORE_ASSETS = [
   './',
   './index.html',

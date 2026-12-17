@@ -2477,7 +2477,7 @@
 
           const distToPlayer = Math.hypot(player.x - m.x, player.z - m.z);
           if (m.isAlly && !m.moving) {
-            m.legs.forEach((leg) => { leg.rotation.x = 0; });
+            m.legs.forEach((leg) => { leg.rotation.x *= 0.85; });
             m.group.position.set(m.x, m.y, m.z);
             m.group.rotation.y = m.yaw;
             continue;
@@ -4148,51 +4148,81 @@
         showToast('🦴 Fossile scoperto! Uno Scheletro Dino si anima e diventa tuo alleato!');
       }
 
+      // EneaCraft v15: Lively fossil allies that steer around blocks, wander when free, and wag tail without jitter
       function updateFossilAllies(dt) {
-        const canStandAt = (bx, by, bz) => {
-          if (by < 1 || by >= WORLD_Y - 2) return false;
-          const feet = getBlock(bx, by, bz);
-          const head = getBlock(bx, by + 1, bz);
-          const floor = getBlock(bx, by - 1, bz);
-          return !BLOCK_INFO[feet].solid && !BLOCK_INFO[head].solid && BLOCK_INFO[floor].solid && feet !== BLOCK.WATER;
+        const tSec = performance.now() * 0.001;
+        const findStandY = (bx, curY, bz) => {
+          for (const dy of [0, 1, -1, -2]) {
+            const by = curY + dy;
+            if (by < 1 || by >= WORLD_Y - 2) continue;
+            const feet = getBlock(bx, by, bz);
+            const head = getBlock(bx, by + 1, bz);
+            const floor = getBlock(bx, by - 1, bz);
+            if (!BLOCK_INFO[feet].solid && !BLOCK_INFO[head].solid && BLOCK_INFO[floor].solid && feet !== BLOCK.WATER) {
+              return by;
+            }
+          }
+          return null;
         };
+
         for (let i = 0; i < mobs.length; i++) {
           const m = mobs[i];
           if (!m.isAlly) continue;
+
           const dx = player.x - m.x;
           const dz = player.z - m.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 2.6) {
-            const desiredYaw = Math.atan2(dx, dz);
-            const step = Math.min(dist - 2.2, m.speed * dt);
-            const nx = m.x + Math.sin(desiredYaw) * step;
-            const nz = m.z + Math.cos(desiredYaw) * step;
-            const ix = Math.floor(nx);
-            const iy = Math.round(m.y);
-            const iz = Math.floor(nz);
-            let targetY = null;
-            if (nx > 2 && nx < WORLD_X - 3 && nz > 2 && nz < WORLD_Z - 3) {
-              if (canStandAt(ix, iy, iz)) targetY = iy;
-              else if (canStandAt(ix, iy + 1, iz)) targetY = iy + 1;
-              else if (canStandAt(ix, iy - 1, iz)) targetY = iy - 1;
+          const toPlayerYaw = Math.atan2(dx, dz);
+
+          let baseYaw = toPlayerYaw;
+          let moveSpeed = m.speed;
+          if (dist <= 2.4) {
+            // Vicino al giocatore: gironzola con calma se c'e' spazio invece di restare una statua
+            m.wanderTimer = (m.wanderTimer || 0) - dt;
+            if (m.wanderTimer <= 0) {
+              m.wanderYaw = Math.random() * Math.PI * 2;
+              m.wanderTimer = 1.8 + Math.random() * 2.5;
             }
-            if (targetY !== null) {
-              m.moving = true;
-              m.walkTimer = 1.0;
-              m.idleTimer = 0;
-              m.yaw = desiredYaw;
-              m.x = nx;
-              m.z = nz;
-              m.y += (targetY - m.y) * Math.min(1, dt * 10);
-            } else {
-              m.moving = false;
-              m.walkTimer = 0;
-              m.idleTimer = 999;
+            baseYaw = m.wanderYaw;
+            moveSpeed = m.speed * 0.52;
+          }
+
+          // Prova la direzione principale e angoli laterali per aggirare ostacoli e uscire dalle nicchie
+          const angles = [0, 0.55, -0.55, 1.15, -1.15, 1.8, -1.8, Math.PI];
+          let chosen = null;
+          const curY = Math.round(m.y);
+          for (let a = 0; a < angles.length; a++) {
+            const candYaw = baseYaw + angles[a];
+            const probeDist = Math.max(0.45, moveSpeed * dt);
+            const px = m.x + Math.sin(candYaw) * probeDist;
+            const pz = m.z + Math.cos(candYaw) * probeDist;
+            if (px <= 2 || px >= WORLD_X - 3 || pz <= 2 || pz >= WORLD_Z - 3) continue;
+            const ty = findStandY(Math.floor(px), curY, Math.floor(pz));
+            if (ty !== null) {
+              chosen = { yaw: candYaw, ty };
+              break;
             }
+          }
+
+          if (chosen) {
+            const step = moveSpeed * dt;
+            m.x += Math.sin(chosen.yaw) * step;
+            m.z += Math.cos(chosen.yaw) * step;
+            m.y += (chosen.ty - m.y) * Math.min(1, dt * 9);
+            m.yaw = chosen.yaw;
+            m.moving = true;
+            m.walkTimer = 1.0;
+            m.idleTimer = 0;
           } else {
+            // Chiuso in uno spazio minuscolo: non trema sulla posizione ma resta vivo guardando verso il giocatore e scodinzolando
             m.moving = false;
             m.walkTimer = 0;
             m.idleTimer = 999;
+            m.yaw += (toPlayerYaw - m.yaw) * Math.min(1, dt * 3);
+          }
+
+          if (m.tailMesh) {
+            m.tailMesh.rotation.y = Math.sin(tSec * (m.moving ? 9 : 4.5) + i) * 0.32;
           }
         }
       }
