@@ -192,7 +192,6 @@ v13_js = r'''
         clearV13World();
         const cx = WORLD_X / 2, cz = WORLD_Z / 2;
         if (currentBiome === 'crystal') {
-          // Aurora Boreale 3D nel cielo
           const auroraColors = [0x22d3ee, 0x34d399, 0xa855f7];
           auroraColors.forEach((col, i) => {
             const band = new THREE.Mesh(
@@ -214,7 +213,6 @@ v13_js = r'''
             spawnV13Entity('parrot', 10 + Math.random() * (WORLD_X - 20), 16 + Math.random() * 9, 10 + Math.random() * (WORLD_Z - 20));
           }
         } else if (currentBiome === 'moon') {
-          // La Terra visibile nel cielo lunare!
           const earth = new THREE.Mesh(
             new THREE.BoxGeometry(8, 8, 8),
             new THREE.MeshBasicMaterial({ color: 0x2563eb })
@@ -307,7 +305,6 @@ v13_js = r'''
               }
             }
           }
-          // Castello di Cristallo centrale
           const base = 9;
           for (let dx = -6; dx <= 6; dx++) {
             for (let dz = -6; dz <= 6; dz++) {
@@ -324,7 +321,6 @@ v13_js = r'''
               }
             }
           }
-          // Ponti congelati sul canyon
           for (let dx = -5; dx <= 5; dx++) {
             setBlockRaw(cx + dx, 8, cz + 14, BLOCK.GLASS);
             setBlockRaw(cx + dx, 8, cz - 14, BLOCK.GLASS);
@@ -343,7 +339,6 @@ v13_js = r'''
               if (river) for (let y = 4; y <= 5; y++) setBlockRaw(x, y, z, BLOCK.WATER);
             }
           }
-          // 6 Alberi Colossali con piattaforme/case sugli alberi
           const trees = [[16, 16], [46, 16], [16, 46], [46, 46], [32, 22], [32, 42]];
           trees.forEach(([tx, tz]) => {
             const topY = 20;
@@ -354,7 +349,6 @@ v13_js = r'''
                 }
               }
             }
-            // Chioma immensa
             for (let dx = -5; dx <= 5; dx++) {
               for (let dz = -5; dz <= 5; dz++) {
                 if (dx * dx + dz * dz <= 28) {
@@ -363,7 +357,6 @@ v13_js = r'''
                 }
               }
             }
-            // Casa/piattaforma sospesa a y = 15
             for (let dx = -3; dx <= 3; dx++) {
               for (let dz = -3; dz <= 3; dz++) {
                 setBlockRaw(tx + dx, 15, tz + dz, BLOCK.PLANKS);
@@ -371,7 +364,6 @@ v13_js = r'''
             }
             setBlockRaw(tx + 3, 16, tz + 3, BLOCK.LAMP);
           });
-          // Ponti sospesi tra gli alberi
           for (let x = 16; x <= 46; x++) {
             setBlockRaw(x, 15, 16, BLOCK.PLANKS);
             setBlockRaw(x, 15, 46, BLOCK.PLANKS);
@@ -380,7 +372,6 @@ v13_js = r'''
             setBlockRaw(16, 15, z, BLOCK.PLANKS);
             setBlockRaw(46, 15, z, BLOCK.PLANKS);
           }
-          // Cascata dalla chioma al fiume
           for (let y = 5; y <= 21; y++) setBlockRaw(32, y, 26, BLOCK.WATER);
           spawnV13WorldEntities();
         } else if (currentBiome === 'moon') {
@@ -400,7 +391,6 @@ v13_js = r'''
               }
             }
           }
-          // Base Spaziale con cupola di vetro
           const by = 7;
           for (let dx = -5; dx <= 5; dx++) {
             for (let dz = -5; dz <= 5; dz++) {
@@ -420,7 +410,6 @@ v13_js = r'''
             }
           }
           setBlockRaw(cx, by + 1, cz, BLOCK.LAMP);
-          // Razzo spaziale vicino alla base
           const rx = cx + 10, rz = cz;
           for (let y = 7; y <= 18; y++) {
             const b = y === 18 ? BLOCK.GOLD : (y % 3 === 0 ? BLOCK.RED_WOOL || BLOCK.BRICK : BLOCK.MARBLE);
@@ -447,7 +436,6 @@ v13_js = r'''
               }
             }
           }
-          // Alberi Lecca-Lecca colorati
           for (let x = 7; x < WORLD_X - 7; x += 9) {
             for (let z = 7; z < WORLD_Z - 7; z += 9) {
               const ty = findSurfaceY(x, z);
@@ -461,7 +449,6 @@ v13_js = r'''
               }
             }
           }
-          // Casetta di Pan di Zenzero al centro
           const gy = findSurfaceY(cx, cz - 7);
           for (let dx = -3; dx <= 3; dx++) {
             for (let dz = -3; dz <= 3; dz++) {
@@ -497,7 +484,6 @@ v13_js = r'''
               }
             }
           }
-          // Tempio di Atlantide al centro della cupola
           for (let dx = -6; dx <= 6; dx++) {
             for (let dz = -6; dz <= 6; dz++) {
               setBlockRaw(cx + dx, 6, cz + dz, BLOCK.MARBLE);
@@ -508,7 +494,6 @@ v13_js = r'''
             }
           }
           setBlockRaw(cx, 15, cz, BLOCK.STAR_BLOCK);
-          // Fontana luminosa davanti al tempio
           for (let dx = -2; dx <= 2; dx++) {
             for (let dz = -2; dz <= 2; dz++) {
               setBlockRaw(cx + dx, 6, cz + 11 + dz, (Math.abs(dx) === 2 || Math.abs(dz) === 2) ? BLOCK.GOLD : BLOCK.WATER);
@@ -582,7 +567,7 @@ change("          expansionUIV11();\n          setupEventListeners();", "       
 change("        expansionTerrainV11();\n        rebuildAllChunks();", "        expansionTerrainV11();\n        expansionTerrainV13();\n        rebuildAllChunks();")
 change("        expansionSkyV11();\n        expansionFire(dt);", "        expansionSkyV11();\n        expansionSkyV13();\n        expansionFire(dt);")
 change("        updateLostDinos(dt, now * 0.001);", "        updateLostDinos(dt, now * 0.001);\n        updateV13Entities(dt, now * 0.001);")
-change("spawnLostWorldDinos();", "spawnLostWorldDinos();spawnV13WorldEntities();")
+change("          rebuildAllChunks();spawnCuteMobs();spawnUnderwaterFish();spawnLostWorldDinos();", "          rebuildAllChunks();spawnCuteMobs();spawnUnderwaterFish();spawnLostWorldDinos();spawnV13WorldEntities();")
 
 p.write_text(s, encoding='utf-8')
 
