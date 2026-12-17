@@ -1596,6 +1596,7 @@
         expansionTerrainV7();
         expansionTerrainV11();
         expansionTerrainV13();
+        if (['moon', 'mars', 'cave', 'volcano', 'lava'].includes(currentBiome)) spawnV13WorldEntities();
         rebuildAllChunks();
         spawnPlayerSafe();
         spawnCuteMobs();
@@ -2430,9 +2431,14 @@
         targetedMob = null;
       }
 
+      // EneaCraft v14: Consistent biome-specific fauna
+      const NO_LAND_MOBS_BIOMES = new Set([
+        'underwater', 'atlantis', 'moon', 'mars', 'spacestation',
+        'lostworld', 'cave', 'crystal', 'candy', 'jungle', 'volcano', 'lava'
+      ]);
       function spawnCuteMobs() {
         clearMobs();
-        if (currentBiome === 'underwater') return;
+        if (NO_LAND_MOBS_BIOMES.has(currentBiome)) return;
         const speciesList = [
           'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick',
           'puppy', 'panda', 'fox', 'sheep', 'bunny', 'chick'
@@ -4820,6 +4826,61 @@
             leg.position.set(lx, 0.14, 0); g.add(leg); parts.push(leg);
           });
           speed = 1.25;
+        } else if (kind === 'bat') {
+          const darkM = new THREE.MeshLambertMaterial({ color: 0x1e1b4b });
+          const eyeM = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.34), darkM);
+          g.add(body);
+          [-0.28, 0.28].forEach(wx => {
+            const w = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.24), darkM);
+            w.position.set(wx, 0.04, 0); g.add(w); parts.push(w);
+          });
+          [-0.06, 0.06].forEach(ex => {
+            const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), eyeM);
+            eye.position.set(ex, 0.04, 0.18); g.add(eye);
+          });
+          mode = 'fly';
+          speed = 2.4;
+        } else if (kind === 'firewisp') {
+          const coreM = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+          const flameM = new THREE.MeshLambertMaterial({ color: 0xf97316 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.36), flameM);
+          g.add(body);
+          const core = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.2), coreM);
+          core.position.set(0, 0.06, 0); g.add(core);
+          [-0.26, 0.26].forEach(wx => {
+            const spark = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), coreM);
+            spark.position.set(wx, 0.12, 0); g.add(spark); parts.push(spark);
+          });
+          mode = 'fly';
+          speed = 2.0;
+        } else if (kind === 'drone') {
+          const metalM = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+          const glowM = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.42), metalM);
+          g.add(body);
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.08), glowM);
+          lens.position.set(0, 0, 0.22); g.add(lens);
+          [-0.32, 0.32].forEach(wx => {
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.18), glowM);
+            fin.position.set(wx, 0.06, 0); g.add(fin); parts.push(fin);
+          });
+          mode = 'fly';
+          speed = 2.2;
+        } else if (kind === 'monkey') {
+          const furM = new THREE.MeshLambertMaterial({ color: 0x78350f });
+          const faceM = new THREE.MeshLambertMaterial({ color: 0xfde68a });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.3), furM);
+          body.position.set(0, 0.44, 0); g.add(body);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.34), furM);
+          head.position.set(0, 0.84, 0.04); g.add(head);
+          const face = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.08), faceM);
+          face.position.set(0, 0.82, 0.2); g.add(face);
+          [-0.14, 0.14].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.14), furM);
+            leg.position.set(lx, 0.13, 0); g.add(leg); parts.push(leg);
+          });
+          speed = 1.65;
         } else if (kind === 'shark' || kind === 'manta') {
           const mat = new THREE.MeshLambertMaterial({ color: kind === 'shark' ? 0x475569 : 0x1e3a8a });
           const bellyM = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
@@ -4878,6 +4939,10 @@
           for (let i = 0; i < 10; i++) {
             spawnV13Entity('parrot', 10 + Math.random() * (WORLD_X - 20), 16 + Math.random() * 9, 10 + Math.random() * (WORLD_Z - 20));
           }
+          for (let i = 0; i < 5; i++) {
+            const mx = 14 + i * 8, mz = 20 + (i % 2) * 14;
+            spawnV13Entity('monkey', mx, findSurfaceY(mx, mz), mz);
+          }
         } else if (currentBiome === 'spacestation') {
           const earth = new THREE.Mesh(
             new THREE.BoxGeometry(8, 8, 8),
@@ -4900,6 +4965,22 @@
         } else if (currentBiome === 'atlantis') {
           for (let i = 0; i < 4; i++) spawnV13Entity('shark', cx + 22, 12 + i * 3, cz);
           for (let i = 0; i < 4; i++) spawnV13Entity('manta', cx - 22, 15 + i * 2.5, cz);
+        } else if (currentBiome === 'moon' || currentBiome === 'mars') {
+          for (let i = 0; i < 3; i++) {
+            const rx = 12 + i * 10, rz = 14 + (i % 2) * 14;
+            spawnV13Entity('rover', rx, findSurfaceY(rx, rz), rz);
+          }
+          for (let i = 0; i < 4; i++) {
+            spawnV13Entity('drone', 10 + i * 8, 12 + (i % 2) * 3, 12 + i * 7);
+          }
+        } else if (currentBiome === 'cave') {
+          for (let i = 0; i < 6; i++) {
+            spawnV13Entity('bat', 14 + (i % 3) * 8, 9 + (i % 2) * 2, 14 + Math.floor(i / 3) * 12);
+          }
+        } else if (currentBiome === 'volcano' || currentBiome === 'lava') {
+          for (let i = 0; i < 6; i++) {
+            spawnV13Entity('firewisp', 10 + i * 5, 11 + (i % 3) * 2, 12 + (i % 2) * 16);
+          }
         }
       }
 
