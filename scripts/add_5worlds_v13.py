@@ -45,13 +45,13 @@ change(
         }"""
 )
 
-# 2. Low gravity on the Moon (optional safe regex patch on player.vy gravity line)
+# 2. Low gravity on Space Station (optional safe regex patch on player.vy gravity line)
 grav_pat = re.compile(r'player\.vy\s*-=\s*([A-Z0-9_.]+)\s*\*\s*dt;')
 m_grav = grav_pat.search(s)
 if m_grav:
     orig_g = m_grav.group(0)
     g_expr = m_grav.group(1)
-    s = s.replace(orig_g, f"player.vy -= ({g_expr} * (currentBiome === 'moon' ? 0.36 : 1)) * dt;", 1)
+    s = s.replace(orig_g, f"player.vy -= ({g_expr} * (currentBiome === 'spacestation' ? 0.36 : 1)) * dt;", 1)
 
 # 3. Safe spawn height for Atlantis (inside dome) and Lost World
 change(
@@ -60,8 +60,8 @@ change(
 )
 
 v13_js = r'''
-      // EneaCraft v13: 5 New Worlds (crystal, jungle, moon, candy, atlantis)
-      expansionBiomes.push('crystal', 'jungle', 'moon', 'candy', 'atlantis');
+      // EneaCraft v13: 5 New Worlds (crystal, jungle, spacestation, candy, atlantis)
+      expansionBiomes.push('crystal', 'jungle', 'spacestation', 'candy', 'atlantis');
       let v13Entities = [];
       let v13SkyProps = [];
 
@@ -212,7 +212,7 @@ v13_js = r'''
           for (let i = 0; i < 10; i++) {
             spawnV13Entity('parrot', 10 + Math.random() * (WORLD_X - 20), 16 + Math.random() * 9, 10 + Math.random() * (WORLD_Z - 20));
           }
-        } else if (currentBiome === 'moon') {
+        } else if (currentBiome === 'spacestation') {
           const earth = new THREE.Mesh(
             new THREE.BoxGeometry(8, 8, 8),
             new THREE.MeshBasicMaterial({ color: 0x2563eb })
@@ -241,7 +241,7 @@ v13_js = r'''
         const cx = WORLD_X / 2, cz = WORLD_Z / 2;
         if (currentBiome === 'crystal') {
           v13SkyProps.forEach((b, i) => { b.position.y = 29 + i * 2 + Math.sin(tSec * 0.9 + i) * 1.1; });
-        } else if (currentBiome === 'moon' && v13SkyProps[0]) {
+        } else if (currentBiome === 'spacestation' && v13SkyProps[0]) {
           v13SkyProps[0].rotation.y = tSec * 0.12;
         }
         for (let i = 0; i < v13Entities.length; i++) {
@@ -359,23 +359,25 @@ v13_js = r'''
             }
             for (let dx = -3; dx <= 3; dx++) {
               for (let dz = -3; dz <= 3; dz++) {
-                setBlockRaw(tx + dx, 15, tz + dz, BLOCK.PLANKS);
+                setBlockRaw(tx + dx, 15, tz + dz, BLOCK.WOOD);
               }
             }
             setBlockRaw(tx + 3, 16, tz + 3, BLOCK.LAMP);
           });
           for (let x = 16; x <= 46; x++) {
-            setBlockRaw(x, 15, 16, BLOCK.PLANKS);
-            setBlockRaw(x, 15, 46, BLOCK.PLANKS);
+            setBlockRaw(x, 15, 16, BLOCK.WOOD);
+            setBlockRaw(x, 15, 46, BLOCK.WOOD);
           }
           for (let z = 16; z <= 46; z++) {
-            setBlockRaw(16, 15, z, BLOCK.PLANKS);
-            setBlockRaw(46, 15, z, BLOCK.PLANKS);
+            setBlockRaw(16, 15, z, BLOCK.WOOD);
+            setBlockRaw(46, 15, z, BLOCK.WOOD);
           }
           for (let y = 5; y <= 21; y++) setBlockRaw(32, y, 26, BLOCK.WATER);
           spawnV13WorldEntities();
-        } else if (currentBiome === 'moon') {
+        } else if (currentBiome === 'spacestation') {
           worldData.fill(BLOCK.AIR);
+          const moonRock = BLOCK.MOON_ROCK || BLOCK.STONE;
+          const redAccent = BLOCK.RED_ROCK || BLOCK.GOLD;
           const craters = [[14, 14, 6], [34, 16, 5], [16, 35, 7], [36, 36, 5]];
           for (let x = 0; x < WORLD_X; x++) {
             for (let z = 0; z < WORLD_Z; z++) {
@@ -387,7 +389,7 @@ v13_js = r'''
                 else if (d < rad + 1.2) h += 1;
               });
               for (let y = 1; y <= h; y++) {
-                setBlockRaw(x, y, z, (y === h && hash2D(x, z, currentSeed + 9) > 0.75) ? BLOCK.MARBLE : BLOCK.STONE);
+                setBlockRaw(x, y, z, (y === h && hash2D(x, z, currentSeed + 9) > 0.75) ? BLOCK.MARBLE : moonRock);
               }
             }
           }
@@ -412,7 +414,7 @@ v13_js = r'''
           setBlockRaw(cx, by + 1, cz, BLOCK.LAMP);
           const rx = cx + 10, rz = cz;
           for (let y = 7; y <= 18; y++) {
-            const b = y === 18 ? BLOCK.GOLD : (y % 3 === 0 ? BLOCK.RED_WOOL || BLOCK.BRICK : BLOCK.MARBLE);
+            const b = y === 18 ? BLOCK.GOLD : (y % 3 === 0 ? redAccent : BLOCK.MARBLE);
             setBlockRaw(rx, y, rz, b);
             if (y <= 14) {
               setBlockRaw(rx + 1, y, rz, b); setBlockRaw(rx - 1, y, rz, b);
@@ -422,6 +424,7 @@ v13_js = r'''
           spawnV13WorldEntities();
         } else if (currentBiome === 'candy') {
           worldData.fill(BLOCK.AIR);
+          const gingerWall = BLOCK.RED_ROCK || BLOCK.WOOD;
           for (let x = 0; x < WORLD_X; x++) {
             for (let z = 0; z < WORLD_Z; z++) {
               setBlockRaw(x, 0, z, BLOCK.BEDROCK);
@@ -455,7 +458,7 @@ v13_js = r'''
               const edge = Math.abs(dx) === 3 || Math.abs(dz) === 3;
               for (let h = 0; h <= 3; h++) {
                 if (edge && !(dx === 0 && dz === 3 && h <= 1)) {
-                  setBlockRaw(cx + dx, gy + h, cz - 7 + dz, h === 3 ? BLOCK.SNOW : BLOCK.BRICK);
+                  setBlockRaw(cx + dx, gy + h, cz - 7 + dz, h === 3 ? BLOCK.SNOW : gingerWall);
                 }
               }
               setBlockRaw(cx + dx, gy + 4, cz - 7 + dz, BLOCK.SNOW);
@@ -515,11 +518,11 @@ v13_js = r'''
           scene.background.setHex(0x4ade80); scene.fog.color.setHex(0x86efac);
           ambientLight.intensity = 0.88; starField.material.opacity = 0;
           dom.timeBadge.textContent = '🦜 Giungla Sospesa';
-        } else if (currentBiome === 'moon') {
+        } else if (currentBiome === 'spacestation') {
           cloudGroup.visible = false; rainbowGroup.visible = false;
           scene.background.setHex(0x030712); scene.fog.color.setHex(0x030712);
           ambientLight.intensity = 0.76; starField.material.opacity = 1.0;
-          dom.timeBadge.textContent = '🚀 Stazione Lunare';
+          dom.timeBadge.textContent = '🚀 Stazione Spaziale';
         } else if (currentBiome === 'candy') {
           cloudGroup.visible = true; rainbowGroup.visible = true;
           scene.background.setHex(0xfbcfe8); scene.fog.color.setHex(0xfce7f3);
@@ -539,7 +542,7 @@ v13_js = r'''
         const newWorlds = [
           ['crystal', '❄️', 'Cristallo'],
           ['jungle', '🦜', 'Giungla'],
-          ['moon', '🚀', 'Luna'],
+          ['spacestation', '🚀', 'Stazione Spaziale'],
           ['candy', '🍭', 'Caramelle'],
           ['atlantis', '🔱', 'Atlantide']
         ];

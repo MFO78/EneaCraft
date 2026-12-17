@@ -1,4 +1,4 @@
-name: Add 5 new worlds (Cristallo, Giungla, Luna, Caramelle, Atlantide)
+name: Add 5 new worlds (Cristallo, Giungla, Stazione Spaziale, Caramelle, Atlantide)
 on:
   push:
     branches: [main]
@@ -36,10 +36,12 @@ jobs:
                   page = browser.new_page()
                   errors = []
                   page.on('pageerror', lambda e: errors.append(str(e)))
-                  for biome in ['crystal', 'jungle', 'moon', 'candy', 'atlantis']:
+                  for biome in ['crystal', 'jungle', 'spacestation', 'candy', 'atlantis']:
                       page.goto('http://localhost:8080', wait_until='networkidle')
-                      assert page.locator(f'[data-biome={biome}] .ico').is_visible()
-                      page.locator(f'[data-biome={biome}]').click()
+                      btn = page.locator(f'[data-biome={biome}]')
+                      btn.scroll_into_view_if_needed()
+                      assert btn.locator('.ico').is_visible()
+                      btn.click()
                       page.locator('#btn-start-new').click()
                       page.wait_for_timeout(600)
                       assert page.locator('#hud-top').is_visible()
@@ -54,5 +56,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html sw.js
           git diff --cached --quiet && exit 0
-          git commit -m "Add 5 new worlds: Cristallo, Giungla Sospesa, Luna, Caramelle, Atlantide"
+          git commit -m "Add 5 new worlds: Cristallo, Giungla Sospesa, Stazione Spaziale, Caramelle, Atlantide"
           git push origin HEAD:main
