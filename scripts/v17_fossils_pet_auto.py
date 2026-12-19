@@ -100,7 +100,6 @@ smooth_ally = r'''      // EneaCraft v17: Smooth, zero-jitter fossil allies with
             }
           }
 
-          // Smooth yaw interpolation (no instant 180-degree snapping)
           m.yaw += shortestAngleDiff(m.yaw, m.targetYaw) * Math.min(1, clampDt * 5);
 
           if (m.moving) {
@@ -118,7 +117,6 @@ smooth_ally = r'''      // EneaCraft v17: Smooth, zero-jitter fossil allies with
               const sw = Math.sin(m.walkPhase) * 0.38;
               m.legs.forEach((leg, idx) => { leg.rotation.x = idx % 2 === 0 ? sw : -sw; });
             } else {
-              // Hit an obstacle: pause calmly instead of vibrating back and forth
               m.moving = false;
               m.dirLockTimer = 0;
               m.pauseTimer = 0.7;
@@ -150,7 +148,12 @@ old_pet_end = "      window.onload = initGame;"
 p1 = s.index(old_pet_start)
 p2 = s.index(old_pet_end)
 
-universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
+universal_pet_and_auto = r'''      function isGameActiveV17() {
+        const hud = document.getElementById('hud-top');
+        return !!(hud && getComputedStyle(hud).display !== 'none' && getComputedStyle(hud).visibility !== 'hidden');
+      }
+
+      function tryPetAnyCharacter() {
         if (!camera) return false;
         const look = new THREE.Vector3();
         camera.getWorldDirection(look);
@@ -197,14 +200,13 @@ universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
         return true;
       }
 
-      // Hook keyboard (E/F/P) and pointer tap/click to pet any character seamlessly
       window.addEventListener('keydown', (ev) => {
-        if ((ev.code === 'KeyE' || ev.code === 'KeyF' || ev.code === 'KeyP') && typeof gameRunning !== 'undefined' && gameRunning) {
+        if ((ev.code === 'KeyE' || ev.code === 'KeyF' || ev.code === 'KeyP') && isGameActiveV17()) {
           tryPetAnyCharacter();
         }
       });
       window.addEventListener('pointerdown', (ev) => {
-        if (typeof gameRunning === 'undefined' || !gameRunning) return;
+        if (!isGameActiveV17()) return;
         if (ev.target && ev.target.closest && ev.target.closest('button, .hud-btn, #auto-dock, #start-screen')) return;
         if (ev.button === 0 || ev.pointerType === 'touch') {
           tryPetAnyCharacter();
@@ -303,7 +305,6 @@ universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
         `;
         document.head.appendChild(style);
 
-        // Quick floating Pet button for all touch/desktop users
         const quickPet = document.createElement('button');
         quickPet.id = 'btn-pet-quick';
         quickPet.type = 'button';
@@ -316,7 +317,6 @@ universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
         });
         document.body.appendChild(quickPet);
 
-        // Toggle button for Car / Android Auto mode in start menu
         const startCard = document.querySelector('#start-screen .menu-card, #start-screen');
         if (startCard) {
           const autoToggle = document.createElement('button');
@@ -335,12 +335,10 @@ universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
           else startCard.appendChild(autoToggle);
         }
 
-        // Auto-enable Car Mode on widescreen low-height car displays (e.g. 800x480, 1280x480)
         if (window.innerWidth >= 720 && window.innerHeight <= 540) {
           document.body.classList.add('auto-mode');
         }
 
-        // Large Car / Touch Control Dock
         const dock = document.createElement('div');
         dock.id = 'auto-dock';
         dock.setAttribute('role', 'region');
@@ -409,12 +407,11 @@ universal_pet_and_auto = r'''      function tryPetAnyCharacter() {
         dock.append(pad, acts);
         document.body.appendChild(dock);
 
-        // Hide dock while on start screen, show during play
         setInterval(() => {
-          const running = typeof gameRunning !== 'undefined' && gameRunning;
+          const running = isGameActiveV17();
           quickPet.style.visibility = running ? 'visible' : 'hidden';
           dock.style.visibility = running ? 'visible' : 'hidden';
-        }, 250);
+        }, 200);
       }
 
 '''
