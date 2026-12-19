@@ -12,7 +12,7 @@ def change(old, new):
         raise SystemExit('Anchor mismatch: ' + old[:100])
     s = s.replace(old, new, 1)
 
-# 0. Move #btn-pet-quick away from bottom-right crouch button (dynamic top set at runtime)
+# 0. Move #btn-pet-quick away from the bottom-right crouch button
 change(
     """          #btn-pet-quick {
             position: fixed;
@@ -23,7 +23,7 @@ change(
             position: fixed;
             left: 12px;
             top: 64px;
-            z-index: 2147483000;"""
+            z-index: 2147483640;"""
 )
 
 # 1. Hook pet discovery diary right inside tryPetAnyCharacter
@@ -272,13 +272,13 @@ v18_js = r'''
           #toast { pointer-events: none !important; }
           #v18-toolbar {
             position: fixed;
-            top: 64px;
-            right: 10px;
-            z-index: 2147483000 !important;
+            top: 56px;
+            left: 10px;
+            z-index: 2147483640 !important;
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
-            justify-content: flex-end;
+            justify-content: flex-start;
             gap: 6px;
             max-width: 78vw;
             visibility: hidden;
@@ -305,7 +305,7 @@ v18_js = r'''
             position: fixed;
             inset: 0;
             background: rgba(2, 6, 23, 0.82);
-            z-index: 2147483600 !important;
+            z-index: 2147483645 !important;
             display: none;
             align-items: center;
             justify-content: center;
@@ -401,18 +401,32 @@ v18_js = r'''
         function placeV18BarsSafely() {
           const hud = document.getElementById('hud-top');
           const hotbar = document.getElementById('hotbar-wrap');
-          let topOffset = 12;
-          if (hud) {
-            const r = hud.getBoundingClientRect();
-            if (r.height > 0 && r.top < 160) topOffset = Math.max(topOffset, Math.ceil(r.bottom) + 8);
+          const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          const ur = hud ? hud.getBoundingClientRect() : { bottom: 48, top: 0, height: 48 };
+          const hr = hotbar ? hotbar.getBoundingClientRect() : null;
+          const baseTop = (ur.height > 0 && ur.top < 120) ? Math.ceil(ur.bottom) + 8 : 56;
+
+          const candidates = [
+            { top: baseTop, left: '10px', right: 'auto' },
+            { top: baseTop, left: 'auto', right: '10px' },
+            { top: 10, left: '10px', right: 'auto' },
+            { top: Math.max(10, Math.floor(window.innerHeight * 0.35)), left: '10px', right: 'auto' }
+          ];
+          for (const c of candidates) {
+            bar.style.top = c.top + 'px';
+            bar.style.left = c.left;
+            bar.style.right = c.right;
+            const br = bar.getBoundingClientRect();
+            if (!hr || hr.height === 0 || !overlaps(br, hr)) break;
           }
-          if (hotbar) {
-            const r = hotbar.getBoundingClientRect();
-            if (r.height > 0 && r.top < 200) topOffset = Math.max(topOffset, Math.ceil(r.bottom) + 8);
-          }
-          bar.style.top = topOffset + 'px';
+          const brFinal = bar.getBoundingClientRect();
           const quickPet = document.getElementById('btn-pet-quick');
-          if (quickPet) quickPet.style.top = topOffset + 'px';
+          if (quickPet) {
+            quickPet.style.top = Math.ceil(brFinal.bottom + 8) + 'px';
+            quickPet.style.left = '12px';
+            quickPet.style.right = 'auto';
+            quickPet.style.bottom = 'auto';
+          }
         }
 
         function v18Loop() {

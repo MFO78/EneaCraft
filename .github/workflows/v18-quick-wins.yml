@@ -45,6 +45,10 @@ jobs:
                   btn_start.click()
                   page.wait_for_selector('#v18-btn-fly', state='visible', timeout=8000)
                   page.wait_for_selector('#btn-auto-dig', state='visible', timeout=8000)
+                  print('LAYOUT:', page.evaluate("""() => {
+                    const r = id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().toJSON() : null; };
+                    return { hud: r('hud-top'), hotbar: r('hotbar-wrap'), v18: r('v18-toolbar'), fly: r('v18-btn-fly') };
+                  }"""))
                   for sel in ['#v18-btn-fly', '#v18-btn-home', '#v18-btn-photo', '#v18-btn-diary', '#v18-btn-weather', '#v18-btn-mute', '#btn-auto-dig', '#btn-auto-place']:
                       assert page.locator(sel).is_visible(), f'Missing {sel}, errors={errors}'
                   page.locator('#v18-btn-fly').click()
