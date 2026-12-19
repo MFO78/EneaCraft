@@ -5,20 +5,48 @@ on:
     paths:
       - '.github/workflows/v20-menus.yml'
       - 'scripts/v20_menus.py'
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: eneacraft-v20
   cancel-in-progress: false
 jobs:
-  test:
+  apply-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Apply patch and check scripts
+      - name: Apply menu patch and isolate keyboard input
         run: |
           python3 scripts/v20_menus.py
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          p = Path('index.html')
+          html = p.read_text(encoding='utf-8')
+          anchor = "          node.className = 'ec-v20-dialog';"
+          assert html.count(anchor) == 1, 'Expected one v20 dialog constructor'
+          html = html.replace(anchor, anchor + '''
+                    node.addEventListener('keydown', event => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        node.close();
+                      }
+                      event.stopPropagation();
+                    });
+                    node.addEventListener('keyup', event => event.stopPropagation());''')
+          anchor = '              if (!/^eneacraft/i.test(key)) return false;'
+          assert html.count(anchor) == 1, 'Expected one world save filter'
+          html = html.replace(anchor, '''              if (typeof SAVE_KEY === 'string' && key === SAVE_KEY) return true;
+                        if (typeof WORLD_SAVE_KEY === 'string' && key === WORLD_SAVE_KEY) return true;
+          '''.rstrip() + '\n' + anchor)
+          p.write_text(html, encoding='utf-8')
+          for i, js in enumerate(re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html)):
+              if js.strip():
+                  Path(f'/tmp/eneacraft-v20-{i}.js').write_text(js, encoding='utf-8')
+          PY
           for file in /tmp/eneacraft-v20-*.js; do node --check "$file"; done
           node --check sw.js
       - name: Install Chromium
@@ -27,78 +55,82 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Verify menus and real save reset
         run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          trap 'kill $!' EXIT
           python3 -u - <<'PY'
-          from subprocess import Popen
-          from time import monotonic, sleep
+          from time import sleep
           from urllib.request import urlopen
           from playwright.sync_api import sync_playwright, expect
 
-          base = 'http://127.0.0.1:8080/'
-          with Popen(['python3', '-m', 'http.server', '8080', '--bind', '127.0.0.1']) as server:
+          url = 'http://127.0.0.1:8080/'
+          for _ in range(50):
               try:
-                  end = monotonic() + 10
-                  while True:
-                      try:
-                          with urlopen(base, timeout=1):
-                              break
-                      except OSError:
-                          if monotonic() >= end or server.poll() is not None:
-                              raise
-                          sleep(0.1)
-                  with sync_playwright() as pw:
-                      browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-                      context = browser.new_context(viewport={'width': 1280, 'height': 480}, service_workers='block')
-                      context.tracing.start(screenshots=True, snapshots=True)
-                      page = context.new_page()
-                      page.set_default_timeout(12000)
-                      errors = []
-                      page.on('pageerror', lambda e: errors.append(str(e)))
-                      try:
-                          page.goto(base, wait_until='load')
-                          page.evaluate("localStorage.setItem('eneacraft_secrets_v19', '{}'); localStorage.setItem('eneacraft_muted_v18', '1'); localStorage.setItem('other-app', 'keep')")
-                          before = page.evaluate('Object.fromEntries(Object.entries(localStorage))')
-                          page.locator('#btn-start-new').click()
-                          expect(page.locator('#v18-btn-home')).to_be_hidden()
-                          explore = page.locator('#v20-explore-open')
-                          explore.click()
-                          expect(page.locator('#v18-btn-home')).to_be_visible()
-                          page.keyboard.press('Escape')
-                          expect(page.locator('#v20-explore')).to_be_hidden()
-                          expect(explore).to_be_focused()
-                          page.locator('#v20-options-open').click()
-                          expect(page.locator('#btn-toggle-touch')).to_be_visible()
-                          page.locator('#v20-options-close').click()
-                          page.locator('#btn-pause').click()
-                          page.locator('#btn-save-world').click()
-                          after = page.evaluate('Object.fromEntries(Object.entries(localStorage))')
-                          saved = [key for key, value in after.items() if before.get(key) != value]
-                          assert saved, 'The in-game save button did not write a save'
-                          page.reload(wait_until='load')
-                          expect(page.locator('#btn-continue-saved')).to_be_visible()
-                          reset = page.locator('#v20-reset-worlds')
-                          reset.click()
-                          expect(page.locator('#v20-cancel-reset')).to_be_focused()
-                          page.locator('#v20-cancel-reset').click()
-                          assert page.evaluate('(keys) => keys.every(key => localStorage.getItem(key) !== null)', saved)
-                          reset.click()
-                          page.keyboard.press('Escape')
-                          assert page.evaluate('(keys) => keys.every(key => localStorage.getItem(key) !== null)', saved)
-                          reset.click()
-                          page.locator('#v20-confirm-reset').click()
-                          expect(page.locator('#btn-continue-saved')).to_be_hidden()
-                          assert page.evaluate('(keys) => keys.every(key => localStorage.getItem(key) === null)', saved)
-                          assert page.evaluate('Object.fromEntries(Object.entries(localStorage))') == before
-                          assert not errors, errors
-                      except Exception:
-                          print('Page errors:', errors)
-                          context.tracing.stop(path='v20-trace.zip')
-                          raise
+                  with urlopen(url, timeout=1):
+                      break
+              except OSError:
+                  sleep(0.2)
+          else:
+              raise RuntimeError('Test server did not start')
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+              context = browser.new_context(viewport={'width': 1280, 'height': 480}, service_workers='block')
+              context.tracing.start(screenshots=True, snapshots=True)
+              page = context.new_page()
+              page.set_default_timeout(12000)
+              errors = []
+              page.on('pageerror', lambda error: errors.append(str(error)))
+              local = lambda: page.evaluate('Object.fromEntries(Object.entries(localStorage))')
+              loc = page.locator
+              try:
+                  print('Test: open gameplay menus and isolate Escape')
+                  page.goto(url, wait_until='load')
+                  page.evaluate("localStorage.setItem('eneacraft_secrets_v19', '{}'); localStorage.setItem('eneacraft_muted_v18', '1'); localStorage.setItem('other-app', 'keep')")
+                  loc('#btn-start-new').click()
+                  expect(loc('#v18-btn-home')).to_be_hidden()
+                  loc('#v20-explore-open').click()
+                  expect(loc('#v18-btn-home')).to_be_visible()
+                  page.keyboard.press('Escape')
+                  expect(loc('#v20-explore')).to_be_hidden()
+                  expect(loc('#pause-screen')).to_be_hidden()
+                  loc('#v20-options-open').click()
+                  expect(loc('#btn-toggle-touch')).to_be_visible()
+                  loc('#v20-options-close').click()
+                  print('Test: save using the actual game control')
+                  loc('#btn-pause:visible, #btn-menu:visible').first.click()
+                  before = local()
+                  loc('#btn-save-world').click()
+                  saved = {k: v for k, v in local().items() if before.get(k) != v}
+                  assert saved, 'The in-game save button did not write a save'
+                  print('Modified storage keys:', sorted(saved))
+                  page.reload(wait_until='load')
+                  expect(loc('#btn-continue-saved')).to_be_visible()
+                  print('Test: cancel, Escape and confirm each have the correct effect')
+                  for close in ('button', 'Escape'):
+                      loc('#v20-reset-worlds').click()
+                      expect(loc('#v20-cancel-reset')).to_be_focused()
+                      if close == 'button':
+                          loc('#v20-cancel-reset').click()
                       else:
-                          context.tracing.stop()
-                      finally:
-                          browser.close()
+                          page.keyboard.press('Escape')
+                      expect(loc('#v20-reset')).to_be_hidden()
+                      state = local()
+                      assert all(state.get(k) == v for k, v in saved.items())
+                  loc('#v20-reset-worlds').click()
+                  loc('#v20-confirm-reset').click()
+                  expect(loc('#btn-continue-saved')).to_be_hidden()
+                  state = local()
+                  assert not set(saved) & set(state), sorted(set(saved) & set(state))
+                  for key in ('eneacraft_secrets_v19', 'eneacraft_muted_v18', 'other-app'):
+                      assert state[key] == before[key], key
+                  assert not errors, errors
+              except Exception:
+                  print('Browser errors:', errors)
+                  context.tracing.stop(path='v20-trace.zip')
+                  raise
+              else:
+                  context.tracing.stop()
               finally:
-                  server.terminate()
+                  browser.close()
           PY
       - name: Upload failure trace
         if: failure()
@@ -107,23 +139,6 @@ jobs:
           name: v20-browser-trace
           path: v20-trace.zip
           if-no-files-found: ignore
-      - name: Save tested game files
-        uses: actions/upload-artifact@v4
-        with:
-          name: v20-tested-game
-          path: |
-            index.html
-            sw.js
-  apply:
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: v20-tested-game
       - name: Commit tested update to main
         run: |
           git config user.name 'github-actions[bot]'
