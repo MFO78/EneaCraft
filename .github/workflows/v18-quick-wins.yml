@@ -45,19 +45,39 @@ jobs:
                   btn_start.click()
                   page.wait_for_selector('#v18-btn-fly', state='visible', timeout=8000)
                   page.wait_for_selector('#btn-auto-dig', state='visible', timeout=8000)
-                  print('LAYOUT:', page.evaluate("""() => {
-                    const r = id => { const e = document.getElementById(id); return e ? e.getBoundingClientRect().toJSON() : null; };
-                    return { hud: r('hud-top'), hotbar: r('hotbar-wrap'), v18: r('v18-toolbar'), fly: r('v18-btn-fly') };
+                  print('DIAG:', page.evaluate("""() => {
+                    const cs = el => {
+                      if (!el) return null;
+                      const s = getComputedStyle(el);
+                      return {
+                        tag: el.tagName, id: el.id, cls: el.className,
+                        rect: el.getBoundingClientRect().toJSON(),
+                        pos: s.position, top: s.top, bottom: s.bottom,
+                        z: s.zIndex, pe: s.pointerEvents, tr: s.transform, ov: s.overflow
+                      };
+                    };
+                    const fly = document.getElementById('v18-btn-fly');
+                    const fr = fly ? fly.getBoundingClientRect() : null;
+                    const hit = fr ? document.elementFromPoint(fr.left + fr.width / 2, fr.top + fr.height / 2) : null;
+                    return {
+                      hud: cs(document.getElementById('hud-top')),
+                      hotbar: cs(document.getElementById('hotbar-wrap')),
+                      v18: cs(document.getElementById('v18-toolbar')),
+                      fly: cs(fly),
+                      hit: cs(hit),
+                      hitParent: cs(hit ? hit.parentElement : null),
+                      scrollY: window.scrollY
+                    };
                   }"""))
                   for sel in ['#v18-btn-fly', '#v18-btn-home', '#v18-btn-photo', '#v18-btn-diary', '#v18-btn-weather', '#v18-btn-mute', '#btn-auto-dig', '#btn-auto-place']:
                       assert page.locator(sel).is_visible(), f'Missing {sel}, errors={errors}'
-                  page.locator('#v18-btn-fly').click()
-                  page.locator('#v18-btn-home').click()
-                  page.locator('#v18-btn-weather').click()
-                  page.locator('#v18-btn-mute').click()
-                  page.locator('#v18-btn-diary').click()
+                  page.locator('#v18-btn-fly').click(timeout=5000)
+                  page.locator('#v18-btn-home').click(timeout=5000)
+                  page.locator('#v18-btn-weather').click(timeout=5000)
+                  page.locator('#v18-btn-mute').click(timeout=5000)
+                  page.locator('#v18-btn-diary').click(timeout=5000)
                   page.wait_for_selector('#v18-diary-modal', state='visible', timeout=4000)
-                  page.locator('#v18-diary-close').click()
+                  page.locator('#v18-diary-close').click(timeout=5000)
                   assert not errors, f'Page errors: {errors}'
                   browser.close()
           finally:
