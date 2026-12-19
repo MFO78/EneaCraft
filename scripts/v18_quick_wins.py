@@ -258,23 +258,26 @@ v18_js = r'''
         style.textContent = `
           #v18-toolbar {
             position: fixed;
-            top: 56px;
+            top: 52px;
             right: 10px;
-            z-index: 44;
+            z-index: 46;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
+            flex-wrap: wrap;
+            justify-content: flex-end;
             gap: 6px;
+            max-width: 92vw;
             visibility: hidden;
           }
           .v18-tool-btn {
-            min-width: 52px;
-            min-height: 44px;
-            padding: 4px 6px;
+            min-width: 50px;
+            min-height: 42px;
+            padding: 3px 6px;
             border-radius: 12px;
             border: 1.5px solid rgba(255,255,255,0.45);
-            background: rgba(15, 23, 42, 0.78);
+            background: rgba(15, 23, 42, 0.82);
             color: #f8fafc;
-            font-size: 17px;
+            font-size: 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -381,7 +384,6 @@ v18_js = r'''
         document.body.appendChild(bar);
         updateDiaryBadgeV18();
 
-        // Flight & Snow gentle animation loop
         function v18Loop() {
           if (isGameActiveV17()) {
             bar.style.visibility = 'visible';
