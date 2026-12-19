@@ -12,6 +12,18 @@ def change(old, new):
         raise SystemExit('Anchor mismatch: ' + old[:100])
     s = s.replace(old, new, 1)
 
+# 0. Move #btn-pet-quick away from the bottom-right crouch button (put it cleanly at top-left!)
+change(
+    """          #btn-pet-quick {
+            position: fixed;
+            right: 14px;
+            bottom: 92px;""",
+    """          #btn-pet-quick {
+            position: fixed;
+            left: 12px;
+            top: 56px;"""
+)
+
 # 1. Hook pet discovery diary right inside tryPetAnyCharacter
 change(
     """        const msg = (best.isClassicMob && best.obj.cuteMsg)
@@ -51,7 +63,6 @@ change(
         acts.append(digBtn, placeBtn, petBtn, jumpBtn, menuBtn, exitAutoBtn);"""
 )
 
-# Make auto-actions 3 columns so 6 buttons sit neatly in 2 rows
 change(
     ".auto-actions { grid-template-columns: repeat(2, 74px); }",
     ".auto-actions { grid-template-columns: repeat(3, 68px); }"
@@ -256,26 +267,27 @@ v18_js = r'''
         setupMuteWrapperV18();
         const style = document.createElement('style');
         style.textContent = `
+          #toast { pointer-events: none !important; }
           #v18-toolbar {
             position: fixed;
             top: 52px;
             right: 10px;
-            z-index: 46;
+            z-index: 70;
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
             justify-content: flex-end;
             gap: 6px;
-            max-width: 92vw;
+            max-width: 78vw;
             visibility: hidden;
           }
           .v18-tool-btn {
-            min-width: 50px;
+            min-width: 48px;
             min-height: 42px;
             padding: 3px 6px;
             border-radius: 12px;
             border: 1.5px solid rgba(255,255,255,0.45);
-            background: rgba(15, 23, 42, 0.82);
+            background: rgba(15, 23, 42, 0.85);
             color: #f8fafc;
             font-size: 16px;
             display: flex;
@@ -290,8 +302,8 @@ v18_js = r'''
           #v18-diary-modal {
             position: fixed;
             inset: 0;
-            background: rgba(2, 6, 23, 0.75);
-            z-index: 90;
+            background: rgba(2, 6, 23, 0.78);
+            z-index: 95;
             display: none;
             align-items: center;
             justify-content: center;

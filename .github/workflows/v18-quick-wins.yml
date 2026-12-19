@@ -37,18 +37,20 @@ jobs:
                   errors = []
                   page.on('pageerror', lambda e: errors.append(str(e)))
                   page.goto('http://localhost:8080', wait_until='networkidle')
-                  page.locator('#btn-start-new').click()
-                  page.wait_for_timeout(600)
+                  btn_start = page.locator('#btn-start-new')
+                  btn_start.scroll_into_view_if_needed()
+                  btn_start.click()
+                  page.wait_for_selector('#v18-btn-fly', state='visible', timeout=8000)
                   for sel in ['#v18-btn-fly', '#v18-btn-home', '#v18-btn-photo', '#v18-btn-diary', '#v18-btn-weather', '#v18-btn-mute', '#btn-auto-dig', '#btn-auto-place']:
-                      assert page.locator(sel).is_visible(), f'Missing {sel}'
+                      assert page.locator(sel).is_visible(), f'Missing {sel}, errors={errors}'
                   page.locator('#v18-btn-fly').click()
                   page.locator('#v18-btn-home').click()
                   page.locator('#v18-btn-weather').click()
                   page.locator('#v18-btn-mute').click()
                   page.locator('#v18-btn-diary').click()
-                  assert page.locator('#v18-diary-modal').is_visible()
+                  page.wait_for_selector('#v18-diary-modal', state='visible', timeout=4000)
                   page.locator('#v18-diary-close').click()
-                  assert not errors, errors
+                  assert not errors, f'Page errors: {errors}'
                   browser.close()
           finally:
               server.terminate()
@@ -59,5 +61,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html sw.js
           git diff --cached --quiet && exit 0
-          git commit -m "Add v18 Quick Wins: flight mode, home teleport, photo capture, pet diary, auto dig/place, day/night/weather, and mute"
+          git commit -m "Add v18 Quick Wins: flight mode, home teleport, photo capture, pet diary, auto dig/place, day/night/weather, mute, and move heart button"
           git push origin HEAD:main
