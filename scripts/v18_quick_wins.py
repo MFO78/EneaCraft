@@ -12,16 +12,18 @@ def change(old, new):
         raise SystemExit('Anchor mismatch: ' + old[:100])
     s = s.replace(old, new, 1)
 
-# 0. Move #btn-pet-quick away from the bottom-right crouch button (put it cleanly at top-left!)
+# 0. Move #btn-pet-quick away from both the bottom-right crouch button AND the top hotbar (top: 118px, left: 12px)
 change(
     """          #btn-pet-quick {
             position: fixed;
             right: 14px;
-            bottom: 92px;""",
+            bottom: 92px;
+            z-index: 44;""",
     """          #btn-pet-quick {
             position: fixed;
             left: 12px;
-            top: 56px;"""
+            top: 118px;
+            z-index: 120;"""
 )
 
 # 1. Hook pet discovery diary right inside tryPetAnyCharacter
@@ -270,9 +272,9 @@ v18_js = r'''
           #toast { pointer-events: none !important; }
           #v18-toolbar {
             position: fixed;
-            top: 52px;
+            top: 118px;
             right: 10px;
-            z-index: 70;
+            z-index: 120;
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
@@ -303,7 +305,7 @@ v18_js = r'''
             position: fixed;
             inset: 0;
             background: rgba(2, 6, 23, 0.78);
-            z-index: 95;
+            z-index: 150;
             display: none;
             align-items: center;
             justify-content: center;
