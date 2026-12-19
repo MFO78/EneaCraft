@@ -12,7 +12,7 @@ def change(old, new):
         raise SystemExit('Anchor mismatch: ' + old[:100])
     s = s.replace(old, new, 1)
 
-# 0. Move #btn-pet-quick away from both the bottom-right crouch button AND the top hotbar (top: 118px, left: 12px)
+# 0. Move #btn-pet-quick away from bottom-right crouch button (dynamic top set at runtime)
 change(
     """          #btn-pet-quick {
             position: fixed;
@@ -22,8 +22,8 @@ change(
     """          #btn-pet-quick {
             position: fixed;
             left: 12px;
-            top: 118px;
-            z-index: 120;"""
+            top: 64px;
+            z-index: 2147483000;"""
 )
 
 # 1. Hook pet discovery diary right inside tryPetAnyCharacter
@@ -272,9 +272,9 @@ v18_js = r'''
           #toast { pointer-events: none !important; }
           #v18-toolbar {
             position: fixed;
-            top: 118px;
+            top: 64px;
             right: 10px;
-            z-index: 120;
+            z-index: 2147483000 !important;
             display: flex;
             flex-direction: row;
             flex-wrap: wrap;
@@ -289,7 +289,7 @@ v18_js = r'''
             padding: 3px 6px;
             border-radius: 12px;
             border: 1.5px solid rgba(255,255,255,0.45);
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.88);
             color: #f8fafc;
             font-size: 16px;
             display: flex;
@@ -304,8 +304,8 @@ v18_js = r'''
           #v18-diary-modal {
             position: fixed;
             inset: 0;
-            background: rgba(2, 6, 23, 0.78);
-            z-index: 150;
+            background: rgba(2, 6, 23, 0.82);
+            z-index: 2147483600 !important;
             display: none;
             align-items: center;
             justify-content: center;
@@ -398,6 +398,23 @@ v18_js = r'''
         document.body.appendChild(bar);
         updateDiaryBadgeV18();
 
+        function placeV18BarsSafely() {
+          const hud = document.getElementById('hud-top');
+          const hotbar = document.getElementById('hotbar-wrap');
+          let topOffset = 12;
+          if (hud) {
+            const r = hud.getBoundingClientRect();
+            if (r.height > 0 && r.top < 160) topOffset = Math.max(topOffset, Math.ceil(r.bottom) + 8);
+          }
+          if (hotbar) {
+            const r = hotbar.getBoundingClientRect();
+            if (r.height > 0 && r.top < 200) topOffset = Math.max(topOffset, Math.ceil(r.bottom) + 8);
+          }
+          bar.style.top = topOffset + 'px';
+          const quickPet = document.getElementById('btn-pet-quick');
+          if (quickPet) quickPet.style.top = topOffset + 'px';
+        }
+
         function v18Loop() {
           const active = isGameActiveV17();
           bar.style.visibility = active ? 'visible' : 'hidden';
@@ -406,6 +423,7 @@ v18_js = r'''
           if (autoDock) autoDock.style.visibility = active ? 'visible' : 'hidden';
           if (quickPet) quickPet.style.visibility = active ? 'visible' : 'hidden';
           if (active) {
+            placeV18BarsSafely();
             if (flyModeV18 && typeof player !== 'undefined') {
               player.vy = 0;
               if (typeof keys !== 'undefined') {
