@@ -1,10 +1,11 @@
-name: Add v18 Quick Wins (flight, home TP, photo, pet diary, auto dig/place, weather, mute)
+name: Validate and apply EneaCraft v18
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/v18-quick-wins.yml'
       - 'scripts/v18_quick_wins.py'
+      - 'scripts/v18_hud_input.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,78 +17,135 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply v18 patch
+      - name: Apply v18 and integrate controls into the HUD
         run: |
           python3 scripts/v18_quick_wins.py
-          for f in /tmp/eneacraft-v18-*.js; do node --check "$f"; done
+          python3 scripts/v18_hud_input.py
+          for f in /tmp/eneacraft-v18-hud-*.js; do node --check "$f"; done
+          node --check sw.js
       - name: Install Playwright Chromium
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps chromium
-      - name: Verify all 6 Quick Wins in Playwright (1280x480 Auto viewport)
+      - name: Verify mouse and touch controls and preserve failure evidence
         run: |
-          python3 - <<'PY'
-          import subprocess
-          from playwright.sync_api import sync_playwright
-          server = subprocess.Popen(['python3', '-m', 'http.server', '8080'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-          try:
-              with sync_playwright() as pw:
-                  browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-                  page = browser.new_page(viewport={'width': 1280, 'height': 480})
-                  errors = []
-                  page.on('pageerror', lambda e: errors.append(str(e)))
-                  page.goto('http://localhost:8080', wait_until='networkidle')
-                  biome = page.locator('[data-biome=crystal]')
-                  biome.scroll_into_view_if_needed()
-                  biome.click()
-                  btn_start = page.locator('#btn-start-new')
-                  btn_start.scroll_into_view_if_needed()
-                  btn_start.click()
-                  page.wait_for_selector('#v18-btn-fly', state='visible', timeout=8000)
-                  page.wait_for_selector('#btn-auto-dig', state='visible', timeout=8000)
-                  print('DIAG:', page.evaluate("""() => {
-                    const cs = el => {
-                      if (!el) return null;
-                      const s = getComputedStyle(el);
-                      return {
-                        tag: el.tagName, id: el.id, cls: el.className,
-                        rect: el.getBoundingClientRect().toJSON(),
-                        pos: s.position, top: s.top, bottom: s.bottom,
-                        z: s.zIndex, pe: s.pointerEvents, tr: s.transform, ov: s.overflow
-                      };
-                    };
-                    const fly = document.getElementById('v18-btn-fly');
-                    const fr = fly ? fly.getBoundingClientRect() : null;
-                    const hit = fr ? document.elementFromPoint(fr.left + fr.width / 2, fr.top + fr.height / 2) : null;
-                    return {
-                      hud: cs(document.getElementById('hud-top')),
-                      hotbar: cs(document.getElementById('hotbar-wrap')),
-                      v18: cs(document.getElementById('v18-toolbar')),
-                      fly: cs(fly),
-                      hit: cs(hit),
-                      hitParent: cs(hit ? hit.parentElement : null),
-                      scrollY: window.scrollY
-                    };
-                  }"""))
-                  for sel in ['#v18-btn-fly', '#v18-btn-home', '#v18-btn-photo', '#v18-btn-diary', '#v18-btn-weather', '#v18-btn-mute', '#btn-auto-dig', '#btn-auto-place']:
-                      assert page.locator(sel).is_visible(), f'Missing {sel}, errors={errors}'
-                  page.locator('#v18-btn-fly').click(timeout=5000)
-                  page.locator('#v18-btn-home').click(timeout=5000)
-                  page.locator('#v18-btn-weather').click(timeout=5000)
-                  page.locator('#v18-btn-mute').click(timeout=5000)
-                  page.locator('#v18-btn-diary').click(timeout=5000)
-                  page.wait_for_selector('#v18-diary-modal', state='visible', timeout=4000)
-                  page.locator('#v18-diary-close').click(timeout=5000)
-                  assert not errors, f'Page errors: {errors}'
-                  browser.close()
-          finally:
-              server.terminate()
+          python3 -u - <<'PY'
+          from pathlib import Path
+          from subprocess import Popen
+          from time import monotonic, sleep
+          from urllib.request import urlopen
+          from playwright.sync_api import sync_playwright, expect
+
+          base = 'http://127.0.0.1:8080/'
+          out = Path('v18-test-results')
+          out.mkdir(exist_ok=True)
+          with Popen(['python3', '-m', 'http.server', '8080', '--bind', '127.0.0.1']) as server:
+              try:
+                  end = monotonic() + 10
+                  while True:
+                      try:
+                          with urlopen(base, timeout=1):
+                              break
+                      except OSError:
+                          if monotonic() >= end or server.poll() is not None:
+                              raise
+                          sleep(0.1)
+                  with sync_playwright() as pw:
+                      browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                      failures = []
+                      for name, width, height, touch in [('wide-mouse', 1280, 480, False), ('wide-touch', 1280, 480, True), ('phone-touch', 390, 844, True)]:
+                          context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=touch, is_mobile=touch, service_workers='block')
+                          context.tracing.start(screenshots=True, snapshots=True)
+                          page = context.new_page()
+                          page.set_default_timeout(10000)
+                          errors = []
+                          page.on('pageerror', lambda e: errors.append(str(e)))
+                          page.add_init_script('''
+                          window.inputLog = [];
+                          for (const type of ['pointerlockchange', 'pointerlockerror', 'pointerdown', 'mousedown', 'click']) {
+                            window.addEventListener(type, event => {
+                              window.inputLog.push({type, x: event.clientX, y: event.clientY,
+                                target: event.target.id || event.target.tagName,
+                                lock: document.pointerLockElement?.id ?? null});
+                              if (window.inputLog.length > 40) window.inputLog.shift();
+                            }, true);
+                          }
+                          ''')
+
+                          def activate(selector):
+                              target = page.locator(selector)
+                              if touch:
+                                  target.tap()
+                              else:
+                                  target.click()
+
+                          try:
+                              page.goto(base, wait_until='load')
+                              activate('[data-biome=crystal]')
+                              activate('#btn-start-new')
+                              expect(page.locator('#v18-btn-fly')).to_be_visible(timeout=15000)
+                              if width >= 720:
+                                  assert page.evaluate('document.pointerLockElement === null'), 'Large-touch layout locked the mouse'
+                                  for sel in ['#btn-auto-dig', '#btn-auto-place']:
+                                      expect(page.locator(sel)).to_be_visible()
+                              else:
+                                  expect(page.locator('#btn-pet-quick')).to_be_visible()
+                                  expect(page.locator('#touch-down')).to_be_visible()
+                                  for sel in ['#btn-pet-quick', '#touch-down']:
+                                      assert page.locator(sel).evaluate('''el => {
+                                        const r = el.getBoundingClientRect();
+                                        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+                                      }'''), f'{sel} is covered'
+                                  activate('#btn-pet-quick')
+                              activate('#v18-btn-fly')
+                              expect(page.locator('#v18-btn-fly')).to_have_attribute('aria-pressed', 'true')
+                              activate('#v18-btn-fly')
+                              expect(page.locator('#v18-btn-fly')).to_have_attribute('aria-pressed', 'false')
+                              activate('#v18-btn-home')
+                              for weather in ['Tramonto', 'Notte', 'Neve', 'Giorno']:
+                                  activate('#v18-btn-weather')
+                                  expect(page.locator('#v18-btn-weather')).to_contain_text(weather)
+                              activate('#v18-btn-mute')
+                              assert page.evaluate("localStorage.getItem('eneacraft_muted_v18')") == '1'
+                              activate('#v18-btn-diary')
+                              expect(page.locator('#v18-diary-modal')).to_be_visible()
+                              activate('#v18-diary-close')
+                              expect(page.locator('#v18-diary-modal')).to_be_hidden()
+                              with page.expect_download() as download:
+                                  activate('#v18-btn-photo')
+                              assert download.value.suggested_filename.endswith('.png')
+                              assert not errors, errors
+                              print(f'PASS {name}')
+                          except Exception as exc:
+                              failures.append(name)
+                              print(f'FAIL {name}: {exc}\nPage errors: {errors}')
+                              try:
+                                  print('INPUT:', page.evaluate('''() => ({events: window.inputLog,
+                                    lock: document.pointerLockElement?.outerHTML.slice(0, 300) ?? null,
+                                    hud: document.querySelector('#hud-top')?.getBoundingClientRect().toJSON(),
+                                    hotbar: document.querySelector('#hotbar-wrap')?.getBoundingClientRect().toJSON()})'''))
+                                  page.screenshot(path=str(out / f'{name}.png'), timeout=5000)
+                              except Exception as diag:
+                                  print(f'Diagnostic error: {diag}')
+                          finally:
+                              context.tracing.stop(path=str(out / f'{name}.zip'))
+                              context.close()
+                      browser.close()
+                      assert not failures, f'Failed profiles: {failures}'
+              finally:
+                  server.terminate()
           PY
-      - name: Commit and push v18
+      - name: Upload browser traces and screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v18-browser-diagnostics
+          path: v18-test-results/
+      - name: Commit and push verified v18
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add index.html sw.js
           git diff --cached --quiet && exit 0
-          git commit -m "Add v18 Quick Wins: flight mode, home teleport, photo capture, pet diary, auto dig/place, day/night/weather, mute, and move heart button"
+          git commit -m 'Apply v18 with integrated HUD and browser regression coverage'
           git push origin HEAD:main
