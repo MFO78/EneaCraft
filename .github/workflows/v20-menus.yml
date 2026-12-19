@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Apply menu patch and isolate keyboard input
+      - name: Apply menu patch and check scripts
         run: |
           python3 scripts/v20_menus.py
           python3 - <<'PY'
@@ -26,9 +26,15 @@ jobs:
 
           p = Path('index.html')
           html = p.read_text(encoding='utf-8')
+
+          def replace(old, new):
+              global html
+              if html.count(old) != 1:
+                  raise SystemExit(f'Expected one v20 anchor: {old!r}')
+              html = html.replace(old, new, 1)
+
           anchor = "          node.className = 'ec-v20-dialog';"
-          assert html.count(anchor) == 1, 'Expected one v20 dialog constructor'
-          html = html.replace(anchor, anchor + '''
+          replace(anchor, anchor + '''
                     node.addEventListener('keydown', event => {
                       if (event.key === 'Escape') {
                         event.preventDefault();
@@ -38,10 +44,12 @@ jobs:
                     });
                     node.addEventListener('keyup', event => event.stopPropagation());''')
           anchor = '              if (!/^eneacraft/i.test(key)) return false;'
-          assert html.count(anchor) == 1, 'Expected one world save filter'
-          html = html.replace(anchor, '''              if (typeof SAVE_KEY === 'string' && key === SAVE_KEY) return true;
+          replace(anchor, '''              if (key === 'eneacraft_save_v2') return true;
+                        if (typeof SAVE_KEY === 'string' && key === SAVE_KEY) return true;
                         if (typeof WORLD_SAVE_KEY === 'string' && key === WORLD_SAVE_KEY) return true;
           '''.rstrip() + '\n' + anchor)
+          anchor = '          #v20-reset-worlds { margin-top: 6px; min-height: 44px; }'
+          replace(anchor, anchor + '\n          #btn-continue-saved.hidden { display: none !important; }')
           p.write_text(html, encoding='utf-8')
           for i, js in enumerate(re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html)):
               if js.strip():
@@ -59,18 +67,21 @@ jobs:
           trap 'kill $!' EXIT
           python3 -u - <<'PY'
           from time import sleep
-          from urllib.request import urlopen
+          from urllib.request import Request, urlopen
           from playwright.sync_api import sync_playwright, expect
 
           url = 'http://127.0.0.1:8080/'
           for _ in range(50):
               try:
-                  with urlopen(url, timeout=1):
+                  with urlopen(Request(url, method='HEAD'), timeout=1):
                       break
               except OSError:
                   sleep(0.2)
           else:
               raise RuntimeError('Test server did not start')
+
+          save_key = 'eneacraft_save_v2'
+          keep = {'eneacraft_secrets_v19': '{}', 'eneacraft_muted_v18': '1', 'other-app': 'keep'}
           with sync_playwright() as pw:
               browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
               context = browser.new_context(viewport={'width': 1280, 'height': 480}, service_workers='block')
@@ -82,9 +93,9 @@ jobs:
               local = lambda: page.evaluate('Object.fromEntries(Object.entries(localStorage))')
               loc = page.locator
               try:
-                  print('Test: open gameplay menus and isolate Escape')
                   page.goto(url, wait_until='load')
-                  page.evaluate("localStorage.setItem('eneacraft_secrets_v19', '{}'); localStorage.setItem('eneacraft_muted_v18', '1'); localStorage.setItem('other-app', 'keep')")
+                  page.evaluate('data => Object.entries(data).forEach(([key, value]) => localStorage.setItem(key, value))', keep)
+                  expect(loc('#btn-continue-saved')).to_be_hidden()
                   loc('#btn-start-new').click()
                   expect(loc('#v18-btn-home')).to_be_hidden()
                   loc('#v20-explore-open').click()
@@ -95,16 +106,13 @@ jobs:
                   loc('#v20-options-open').click()
                   expect(loc('#btn-toggle-touch')).to_be_visible()
                   loc('#v20-options-close').click()
-                  print('Test: save using the actual game control')
                   loc('#btn-pause:visible, #btn-menu:visible').first.click()
                   before = local()
                   loc('#btn-save-world').click()
                   saved = {k: v for k, v in local().items() if before.get(k) != v}
-                  assert saved, 'The in-game save button did not write a save'
-                  print('Modified storage keys:', sorted(saved))
+                  assert saved.get(save_key), f'No real save in {save_key}; modified keys: {sorted(saved)}'
                   page.reload(wait_until='load')
                   expect(loc('#btn-continue-saved')).to_be_visible()
-                  print('Test: cancel, Escape and confirm each have the correct effect')
                   for close in ('button', 'Escape'):
                       loc('#v20-reset-worlds').click()
                       expect(loc('#v20-cancel-reset')).to_be_focused()
@@ -115,13 +123,17 @@ jobs:
                       expect(loc('#v20-reset')).to_be_hidden()
                       state = local()
                       assert all(state.get(k) == v for k, v in saved.items())
+                      expect(loc('#btn-continue-saved')).to_be_visible()
                   loc('#v20-reset-worlds').click()
                   loc('#v20-confirm-reset').click()
-                  expect(loc('#btn-continue-saved')).to_be_hidden()
                   state = local()
-                  assert not set(saved) & set(state), sorted(set(saved) & set(state))
-                  for key in ('eneacraft_secrets_v19', 'eneacraft_muted_v18', 'other-app'):
-                      assert state[key] == before[key], key
+                  assert not set(saved) & set(state), f'Reset left saves: {sorted(set(saved) & set(state))}'
+                  for key, value in keep.items():
+                      assert state.get(key) == value, key
+                  print('Reset removed the real save and preserved unrelated data')
+                  expect(loc('#btn-continue-saved')).to_be_hidden()
+                  page.reload(wait_until='load')
+                  expect(loc('#btn-continue-saved')).to_be_hidden()
                   assert not errors, errors
               except Exception:
                   print('Browser errors:', errors)
