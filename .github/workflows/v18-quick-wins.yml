@@ -37,10 +37,14 @@ jobs:
                   errors = []
                   page.on('pageerror', lambda e: errors.append(str(e)))
                   page.goto('http://localhost:8080', wait_until='networkidle')
+                  biome = page.locator('[data-biome=crystal]')
+                  biome.scroll_into_view_if_needed()
+                  biome.click()
                   btn_start = page.locator('#btn-start-new')
                   btn_start.scroll_into_view_if_needed()
                   btn_start.click()
                   page.wait_for_selector('#v18-btn-fly', state='visible', timeout=8000)
+                  page.wait_for_selector('#btn-auto-dig', state='visible', timeout=8000)
                   for sel in ['#v18-btn-fly', '#v18-btn-home', '#v18-btn-photo', '#v18-btn-diary', '#v18-btn-weather', '#v18-btn-mute', '#btn-auto-dig', '#btn-auto-place']:
                       assert page.locator(sel).is_visible(), f'Missing {sel}, errors={errors}'
                   page.locator('#v18-btn-fly').click()

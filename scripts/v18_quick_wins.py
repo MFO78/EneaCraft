@@ -397,8 +397,13 @@ v18_js = r'''
         updateDiaryBadgeV18();
 
         function v18Loop() {
-          if (isGameActiveV17()) {
-            bar.style.visibility = 'visible';
+          const active = isGameActiveV17();
+          bar.style.visibility = active ? 'visible' : 'hidden';
+          const autoDock = document.getElementById('auto-dock');
+          const quickPet = document.getElementById('btn-pet-quick');
+          if (autoDock) autoDock.style.visibility = active ? 'visible' : 'hidden';
+          if (quickPet) quickPet.style.visibility = active ? 'visible' : 'hidden';
+          if (active) {
             if (flyModeV18 && typeof player !== 'undefined') {
               player.vy = 0;
               if (typeof keys !== 'undefined') {
@@ -415,8 +420,6 @@ v18_js = r'''
               }
               snowPointsV18.geometry.attributes.position.needsUpdate = true;
             }
-          } else {
-            bar.style.visibility = 'hidden';
           }
           requestAnimationFrame(v18Loop);
         }
