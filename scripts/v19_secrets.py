@@ -408,8 +408,8 @@ change(
     "          initQuickWinsV18();\n          initSecretsV19();\n          setupEventListeners();"
 )
 change(
-    "        expansionTerrainV13();\n        rebuildAllChunks();",
-    "        expansionTerrainV13();\n        spawnSecretsForCurrentBiomeV19();\n        rebuildAllChunks();"
+    "        expansionTerrainV13();",
+    "        expansionTerrainV13();\n        spawnSecretsForCurrentBiomeV19();"
 )
 change(
     "        updateV13Entities(dt, now * 0.001);",
