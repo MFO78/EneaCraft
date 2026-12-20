@@ -1,0 +1,101 @@
+name: Verify and apply EneaCraft v23 creative tools, missions and FX
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v23-creative-missions-fx.yml'
+      - 'scripts/v23_creative_missions_fx.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v23
+  cancel-in-progress: false
+jobs:
+  apply-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v23 patch and check JS syntax
+        run: |
+          python3 scripts/v23_creative_missions_fx.py
+          for file in /tmp/eneacraft-v23-*.js; do node --check "$file"; done
+          node --check sw.js
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify blueprints, undo, secret compass, missions and 5-state weather
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          trap 'kill $!' EXIT
+          python3 -u - <<'PY'
+          from time import sleep
+          from urllib.request import Request, urlopen
+          from playwright.sync_api import sync_playwright, expect
+
+          url = 'http://127.0.0.1:8080/'
+          for _ in range(50):
+              try:
+                  with urlopen(Request(url, method='HEAD'), timeout=1):
+                      break
+              except OSError:
+                  sleep(0.2)
+          else:
+              raise RuntimeError('Test server did not start')
+
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+              context = browser.new_context(viewport={'width': 1280, 'height': 720}, service_workers='block')
+              page = context.new_page()
+              page.set_default_timeout(12000)
+              errors = []
+              page.on('pageerror', lambda e: errors.append(str(e)))
+              page.goto(url, wait_until='load')
+              page.locator('#btn-start-new').click()
+              expect(page.locator('#v20-explore-open')).to_be_visible()
+              page.evaluate('document.exitPointerLock && document.exitPointerLock()')
+
+              # 1. Secret compass + Blueprints + Undo
+              page.locator('#v20-explore-open').click()
+              expect(page.locator('#v23-compass-bar')).to_be_visible()
+              expect(page.locator('#v23-btn-blueprints')).to_be_visible()
+              expect(page.locator('#v23-btn-undo')).to_contain_text('(0)')
+              page.locator('#v23-btn-blueprints').click()
+              expect(page.locator('#v23-blueprints')).to_be_visible()
+              page.locator('#v23-bp-arch').click()
+              expect(page.locator('#v23-blueprints')).to_be_hidden()
+
+              # Verify Undo incremented and works
+              page.locator('#v20-explore-open').click()
+              expect(page.locator('#v23-btn-undo')).to_contain_text('(1)')
+              page.locator('#v23-btn-undo').click()
+              page.locator('#v20-explore-open').click()
+              expect(page.locator('#v23-btn-undo')).to_contain_text('(0)')
+
+              # 2. Daily missions reflect build progress
+              page.locator('#v23-btn-missions').click()
+              expect(page.locator('#v23-missions')).to_be_visible()
+              expect(page.locator('#v23-missions .v23-mission-item.done')).to_have_count(1)
+              page.locator('#v23-missions-close').click()
+
+              # 3. 5-state weather cycle (Giorno -> Tramonto -> Notte -> Pioggia -> Neve -> Giorno)
+              expected = ['🌅 Tramonto', '🌙 Notte', '🌧️ Pioggia', '❄️ Neve', '☀️ Giorno']
+              for label in expected:
+                  page.locator('#v20-options-open').click()
+                  page.locator('#v18-btn-weather').click()
+                  expect(page.locator('#hud-time-badge')).to_have_text(label)
+
+              assert not errors, f'Browser errors: {errors}'
+              print('PASS v23: blueprints, undo, secret compass, daily missions, and 5-state weather verified')
+              browser.close()
+          PY
+      - name: Commit verified v23 features to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m 'Apply v23: blueprints, undo, secret compass, daily missions and weather FX'
+          git push origin HEAD:main
