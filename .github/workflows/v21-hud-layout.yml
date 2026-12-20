@@ -58,6 +58,7 @@ jobs:
                   expect(page.locator('#v20-explore-open')).to_be_visible()
                   expect(page.locator('#v20-options-open')).to_be_visible()
                   expect(page.locator('#btn-pause')).to_be_visible()
+                  page.evaluate('document.exitPointerLock && document.exitPointerLock()')
 
                   hud_box = page.locator('#hud-top').bounding_box()
                   assert hud_box and hud_box['height'] <= 56, f'{name}: HUD height too tall: {hud_box}'
