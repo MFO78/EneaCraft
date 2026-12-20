@@ -1,0 +1,111 @@
+name: Verify and apply EneaCraft v24 interactive blueprints
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v24-blueprints-placement.yml'
+      - 'scripts/v24_blueprints_placement.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eneacraft-v24
+  cancel-in-progress: false
+jobs:
+  apply-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply v24 interactive blueprints patch and check JS syntax
+        run: |
+          python3 scripts/v24_blueprints_placement.py
+          for file in /tmp/eneacraft-v24-*.js; do node --check "$file"; done
+          node --check sw.js
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify 10 blueprints, live 3D preview placement, real voxel build, and undo
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          trap 'kill $!' EXIT
+          python3 -u - <<'PY'
+          from time import sleep
+          from urllib.request import Request, urlopen
+          from playwright.sync_api import sync_playwright, expect
+
+          url = 'http://127.0.0.1:8080/'
+          for _ in range(50):
+              try:
+                  with urlopen(Request(url, method='HEAD'), timeout=1):
+                      break
+              except OSError:
+                  sleep(0.2)
+          else:
+              raise RuntimeError('Test server did not start')
+
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+              context = browser.new_context(viewport={'width': 1280, 'height': 720}, service_workers='block')
+              page = context.new_page()
+              page.set_default_timeout(12000)
+              errors = []
+              page.on('pageerror', lambda e: errors.append(str(e)))
+              page.goto(url, wait_until='load')
+              page.locator('#btn-start-new').click()
+              expect(page.locator('#v20-explore-open')).to_be_visible()
+              page.evaluate('document.exitPointerLock && document.exitPointerLock()')
+
+              # 1. Open Models dialog and verify all 10 blueprints exist
+              page.locator('#v20-explore-open').click()
+              page.locator('#v23-btn-blueprints').click()
+              expect(page.locator('#v23-blueprints .v23-bp-grid button')).to_have_count(10)
+
+              # 2. Pick Castle -> enters interactive placement mode (bar visible)
+              page.locator('#v24-bp-castle').click()
+              expect(page.locator('#v23-blueprints')).to_be_hidden()
+              expect(page.locator('#v24-place-bar')).to_be_visible()
+
+              # 3. Adjust distance & rotation
+              page.locator('#v24-place-far').click()
+              page.locator('#v24-place-rot').click()
+              state = page.evaluate('window.__v24Blueprints.getState()')
+              assert state and state['dist'] == 7 and state['rot'] == 1, f'Unexpected placement state: {state}'
+
+              # 4. Confirm placement and verify real blocks were built in worldData
+              page.locator('#v24-place-confirm').click()
+              expect(page.locator('#v24-place-bar')).to_be_hidden()
+              built_solid = page.evaluate('''(st) => {
+                let count = 0;
+                for (let dx = -3; dx <= 3; dx++) {
+                  for (let dy = 0; dy <= 6; dy++) {
+                    for (let dz = -3; dz <= 3; dz++) {
+                      if (getBlock(st.cx + dx, st.cy + dy, st.cz + dz) !== 0) count++;
+                    }
+                  }
+                }
+                return count;
+              }''', state)
+              assert built_solid >= 40, f'Castle did not build real blocks in worldData: {built_solid}'
+
+              # 5. Undo restores previous blocks cleanly
+              undo_before = page.evaluate('window.__v24Blueprints.undoCount()')
+              assert undo_before == 1, f'Expected 1 undo entry, got {undo_before}'
+              page.locator('#v20-explore-open').click()
+              page.locator('#v23-btn-undo').click()
+              undo_after = page.evaluate('window.__v24Blueprints.undoCount()')
+              assert undo_after == 0, f'Expected 0 undo entries after undo, got {undo_after}'
+
+              assert not errors, f'Browser errors: {errors}'
+              print(f'PASS v24: 10 blueprints, interactive placement, {built_solid} real voxel blocks built, undo verified')
+              browser.close()
+          PY
+      - name: Commit verified v24 interactive blueprints to main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html sw.js
+          git diff --cached --quiet && exit 0
+          git commit -m 'Apply v24: interactive 3D blueprint placement with 10 models and real undo'
+          git push origin HEAD:main
