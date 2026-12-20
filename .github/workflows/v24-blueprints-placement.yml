@@ -76,17 +76,7 @@ jobs:
               # 4. Confirm placement and verify real blocks were built in worldData
               page.locator('#v24-place-confirm').click()
               expect(page.locator('#v24-place-bar')).to_be_hidden()
-              built_solid = page.evaluate('''(st) => {
-                let count = 0;
-                for (let dx = -3; dx <= 3; dx++) {
-                  for (let dy = 0; dy <= 6; dy++) {
-                    for (let dz = -3; dz <= 3; dz++) {
-                      if (getBlock(st.cx + dx, st.cy + dy, st.cz + dz) !== 0) count++;
-                    }
-                  }
-                }
-                return count;
-              }''', state)
+              built_solid = page.evaluate('(st) => window.__v24Blueprints.countSolidAround(st.cx, st.cy, st.cz, 3)', state)
               assert built_solid >= 40, f'Castle did not build real blocks in worldData: {built_solid}'
 
               # 5. Undo restores previous blocks cleanly

@@ -234,7 +234,8 @@ module = r'''
         const v24UndoStack = [];
         const undoBtn = byId('v23-btn-undo');
         const refreshUndoLabelV24 = () => {
-          if (undoBtn) undoBtn.textContent = '↩️ Annulla (' + v24UndoStack.length + ')';
+          const b = byId('v23-btn-undo');
+          if (b) b.textContent = '↩️ Annulla (' + v24UndoStack.length + ')';
         };
         const pushUndoV24 = (batch) => {
           if (!batch || !batch.length) return;
@@ -281,7 +282,7 @@ module = r'''
         }
 
         // === MODALITÀ PIAZZAMENTO INTERATTIVA CON ANTEPRIMA 3D ===
-        let placeState = null; // { kind, label, rot, dist, blocks, ghostGroup, cx, cy, cz }
+        let placeState = null;
         const bar = document.createElement('div');
         bar.id = 'v24-place-bar';
         bar.setAttribute('role', 'region');
@@ -451,7 +452,6 @@ module = r'''
           }
         });
 
-        // Aggiorna la posizione dell'anteprima 3D mentre il giocatore guarda/cammina
         function v24GhostLoop() {
           if (placeState && placeState.ghostGroup) {
             const pos = computeTargetOriginV24(placeState.dist);
@@ -464,7 +464,6 @@ module = r'''
         }
         requestAnimationFrame(v24GhostLoop);
 
-        // Popola il dialogo #v23-blueprints con tutti i 10 modelli collegati al piazzamento interattivo
         bpGrid.innerHTML = '';
         modelsV24.forEach(([kind, label]) => {
           const btn = document.createElement('button');
@@ -480,7 +479,19 @@ module = r'''
 
         window.__v24Blueprints = {
           getState: () => placeState ? { kind: placeState.kind, cx: placeState.cx, cy: placeState.cy, cz: placeState.cz, dist: placeState.dist, rot: placeState.rot } : null,
-          undoCount: () => v24UndoStack.length
+          undoCount: () => v24UndoStack.length,
+          countSolidAround: (cx, cy, cz, r) => {
+            if (typeof getBlock !== 'function') return 0;
+            let count = 0;
+            for (let dx = -r; dx <= r; dx++) {
+              for (let dy = 0; dy <= 6; dy++) {
+                for (let dz = -r; dz <= r; dz++) {
+                  if (getBlock(cx + dx, cy + dy, cz + dz) !== 0) count++;
+                }
+              }
+            }
+            return count;
+          }
         };
       }
 
