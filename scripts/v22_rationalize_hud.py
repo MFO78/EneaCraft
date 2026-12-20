@@ -110,21 +110,31 @@ module = r'''
           secretsBtn.textContent = match ? ('✨ Segreti (' + match[0] + ')') : '✨ Segreti';
         }
 
-        // 3. Unifica Atmosfera/Meteo (#v18-btn-weather) e sincronizza #hud-time-badge
+        // 3. Unifica Atmosfera/Meteo (#v18-btn-weather) e sincronizza #hud-time-badge in modo sincrono
         const weatherBtn = byId('v18-btn-weather');
         const timeBadge = byId('hud-time-badge');
         const weatherLabels = ['☀️ Giorno', '🌅 Tramonto', '🌙 Notte', '❄️ Neve'];
-        const syncWeatherUI = () => {
+        let lockedWeatherLabel = null;
+        const syncWeatherUI = (lock = false) => {
           const idx = (typeof weatherStateV18 === 'number') ? (weatherStateV18 % 4) : 0;
           const label = weatherLabels[idx] || '☀️ Giorno';
+          if (lock) lockedWeatherLabel = label;
           if (weatherBtn) weatherBtn.textContent = label;
-          if (timeBadge) timeBadge.textContent = label;
+          if (timeBadge && timeBadge.textContent !== label) timeBadge.textContent = label;
         };
-        syncWeatherUI();
+        syncWeatherUI(false);
         if (weatherBtn) {
           weatherBtn.addEventListener('click', () => {
-            setTimeout(syncWeatherUI, 0);
+            syncWeatherUI(true);
           });
+        }
+        if (timeBadge) {
+          const weatherObs = new MutationObserver(() => {
+            if (lockedWeatherLabel && timeBadge.textContent !== lockedWeatherLabel) {
+              timeBadge.textContent = lockedWeatherLabel;
+            }
+          });
+          weatherObs.observe(timeBadge, { childList: true, characterData: true, subtree: true });
         }
 
         // 4. Unifica Audio (#btn-sound) sincronizzando il mute v18
@@ -135,9 +145,7 @@ module = r'''
             if (typeof soundMutedV18 !== 'undefined') soundMutedV18 = muted;
             try { localStorage.setItem('eneacraft_muted_v18', muted ? '1' : '0'); } catch {}
           };
-          soundBtn.addEventListener('click', () => {
-            setTimeout(syncSoundV22, 0);
-          });
+          soundBtn.addEventListener('click', syncSoundV22);
         }
 
         // 5. Compatta etichetta coccole ("🐾 0 Coccole" -> "🐾 0") mantenendo aria-label accessibile
